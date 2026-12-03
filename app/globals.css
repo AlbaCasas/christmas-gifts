@@ -1,0 +1,1743 @@
+/*
+ * Noche de Reyes: the design system of this app.
+ *
+ * The app is one living scene, not a set of screens. Things on screen are
+ * objects from that night: a sheet of ruled paper, a wax seal, postage
+ * stamps, a rubber stamp. There are no boxes, borders or pills.
+ *
+ * Order of this file: tokens, base, scene, words on the night, paper,
+ * controls (seal, stamps, links), notes, ceremonies, errands, admin.
+ * DESIGN.md explains each part.
+ */
+
+:root {
+  /* The night */
+  --night-top: #050a1f;
+  --night: #0d1b3f;
+  --night-low: #24377c;
+  --on-night: #ffffff;
+  --on-night-soft: #c5cfee;
+  --gold: #f0c24b;
+
+  /* The paper and its inks */
+  --paper: #fbf5e6;
+  --paper-shade: #efe5cc;
+  --rule-line: rgba(64, 96, 160, 0.2);
+  --margin-line: rgba(196, 18, 48, 0.34);
+  --ink: #23201c;
+  --pencil: #6c6359;
+  --lacre: #c41230;
+  --lacre-deep: #8e0b21;
+
+  /* Meaning. Each color always comes with words or an icon. */
+  --pine: #1c6b3b;
+  --amber: #8a5a00;
+  --brick: #b03a0e;
+
+  /* Type */
+  --font-display: "Yeseva One", Georgia, "Times New Roman", serif;
+  --font-hand: "Kalam", "Segoe Print", "Bradley Hand", cursive;
+  --font-text: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* The ruled paper. Everything written on it sits on this grid. */
+  --rule: 38px;
+
+  /* Space: 4px base */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+
+  /* Motion */
+  --quick: 140ms;
+  --calm: 320ms;
+  --slow: 900ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-scene: cubic-bezier(0.65, 0, 0.2, 1);
+  --pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--night-top);
+  color: var(--on-night);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.paper :focus-visible:not(.hand-input),
+.note :focus-visible:not(.hand-input) {
+  outline: none;
+  background-color: rgba(240, 194, 75, 0.34);
+  border-radius: 3px;
+}
+
+/* A writing line has its own focus mark: a stroke of highlighter under the words. */
+.hand-input:focus-visible {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.hand {
+  font-family: var(--font-hand);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- The scene ---------- */
+
+.scene-sky,
+.scene-canvas,
+.scene,
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.scene-sky {
+  z-index: 0;
+  background:
+    radial-gradient(70% 42% at 82% 84%, rgba(240, 194, 75, 0.13), rgba(240, 194, 75, 0) 70%),
+    linear-gradient(180deg, var(--night-top) 0%, #0a1536 28%, #10204f 58%, #1c2e6d 84%, var(--night-low) 100%);
+}
+
+.scene-canvas {
+  z-index: 0;
+}
+
+.scene {
+  z-index: 1;
+  overflow: hidden;
+}
+
+.fx-canvas {
+  z-index: 20;
+}
+
+.scene-star {
+  position: absolute;
+  top: max(3vh, 18px);
+  right: max(5vw, calc(50% - 310px));
+  width: 120px;
+  height: 154px;
+  transform: translate(calc(var(--px, 0) * -8px), calc(var(--sy, 0) * -0.06px + var(--py, 0) * -6px));
+  transition: transform 0.5s var(--ease);
+}
+
+.scene-star svg {
+  position: relative;
+  display: block;
+  transform-origin: 50% 42%;
+  animation: star-breathe 5.5s ease-in-out infinite;
+  transition:
+    scale var(--slow) var(--ease-scene),
+    opacity var(--slow) var(--ease-scene);
+}
+
+.scene[data-dim="true"] .scene-star svg {
+  scale: 0.84;
+}
+
+.rays,
+.halo {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  border-radius: 50%;
+}
+
+.rays {
+  width: 620px;
+  height: 620px;
+  margin: -310px 0 0 -310px;
+  -webkit-mask: radial-gradient(circle, #000 4%, rgba(0, 0, 0, 0.45) 26%, transparent 60%);
+  mask: radial-gradient(circle, #000 4%, rgba(0, 0, 0, 0.45) 26%, transparent 60%);
+  transition: opacity var(--slow) var(--ease-scene);
+}
+
+.rays-a {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(240, 194, 75, 0) 0deg 9deg,
+    rgba(240, 194, 75, 0.16) 12deg 14deg,
+    rgba(240, 194, 75, 0) 17deg 30deg
+  );
+  animation: spin 110s linear infinite;
+}
+
+.rays-b {
+  background: repeating-conic-gradient(
+    from 8deg,
+    rgba(255, 255, 255, 0) 0deg 17deg,
+    rgba(255, 255, 255, 0.09) 19deg 20deg,
+    rgba(255, 255, 255, 0) 22deg 45deg
+  );
+  animation: spin 170s linear infinite reverse;
+}
+
+.scene[data-dim="true"] .rays {
+  opacity: 0.55;
+}
+
+.halo {
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  background: radial-gradient(
+    circle,
+    rgba(240, 194, 75, 0.36) 0%,
+    rgba(240, 194, 75, 0.12) 34%,
+    rgba(240, 194, 75, 0) 68%
+  );
+}
+
+.scene[data-flare="true"] .halo {
+  animation: flare 1.6s var(--ease) 1;
+}
+
+.scene[data-flare="true"] .rays {
+  animation-duration: 6s;
+  opacity: 1;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes star-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes flare {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(2.8);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.dune {
+  position: absolute;
+  left: -4%;
+  bottom: 0;
+  width: 108%;
+}
+
+.dune-far {
+  height: max(27vh, 170px);
+  transform: translate(calc(var(--px, 0) * -6px), calc(var(--sy, 0) * 0.05px));
+}
+
+.dune-mid {
+  height: max(17vh, 110px);
+  transform: translate(calc(var(--px, 0) * -12px), calc(var(--sy, 0) * 0.02px));
+}
+
+.village {
+  position: absolute;
+  right: max(7%, calc(50% - 330px));
+  bottom: calc(max(27vh, 170px) * 0.61);
+  transform: translate(calc(var(--px, 0) * -6px), calc(var(--sy, 0) * 0.05px));
+}
+
+.windows rect {
+  opacity: 0.55;
+  animation: window-flicker 5s ease-in-out infinite;
+  transition: opacity var(--slow) var(--ease);
+}
+
+.windows rect:nth-child(2n) {
+  animation-delay: 1.8s;
+}
+
+.windows rect:nth-child(3n) {
+  animation-delay: 3.1s;
+}
+
+.scene[data-arrived="true"] .windows rect {
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes window-flicker {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.scene-front {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  height: 130px;
+  pointer-events: none;
+  transition:
+    opacity var(--calm) var(--ease),
+    transform var(--calm) var(--ease);
+}
+
+/* The page fades into the night before it reaches the caravan. */
+.scene-front::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 170px;
+  background: linear-gradient(rgba(7, 13, 36, 0) 0%, rgba(7, 13, 36, 0.92) 46%, rgba(7, 13, 36, 0.96) 100%);
+}
+
+/* While someone types, the near dune steps away so it never covers the line. */
+body:has(input:focus) .scene-front {
+  opacity: 0;
+  transform: translateY(40px);
+}
+
+.dune-near {
+  height: 86px;
+  transform: translateX(calc(var(--px, 0) * -18px));
+}
+
+.caravan {
+  position: absolute;
+  left: 0;
+  bottom: 54px;
+  width: 100%;
+  /* --progress goes from 0 to 1. The caravan is 126px wide. */
+  transform: translateX(calc(var(--progress) * (100% - 190px) + 18px));
+  transition: transform 2.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.caravan svg {
+  display: block;
+  fill: var(--gold);
+  overflow: visible;
+}
+
+.camel-body {
+  animation: camel-step 1.5s ease-in-out infinite;
+}
+
+.leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: leg-swing 1.5s ease-in-out infinite;
+}
+
+.leg-b {
+  animation-name: leg-swing-back;
+}
+
+@keyframes camel-step {
+  0%,
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+  25%,
+  75% {
+    transform: translateY(-1.2px);
+  }
+}
+
+@keyframes leg-swing {
+  0%,
+  100% {
+    transform: rotate(9deg);
+  }
+  50% {
+    transform: rotate(-9deg);
+  }
+}
+
+@keyframes leg-swing-back {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+/* ---------- The page over the scene ---------- */
+
+.stage {
+  position: relative;
+  z-index: 2;
+  max-width: 580px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 14px 18px 190px;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gold);
+}
+
+.sound {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  color: var(--on-night-soft);
+  opacity: 0.8;
+}
+
+/* Words on the night */
+
+.hero {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--s4);
+  padding: 120px 6px 40px;
+}
+
+.hero[data-center="true"] {
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 150px;
+  text-align: center;
+}
+
+.hero h1 {
+  font-size: clamp(40px, 11.5vw, 58px);
+  max-width: 9.5em;
+  overflow-wrap: anywhere;
+}
+
+.greeting {
+  margin: 26px 6px 26px;
+  max-width: calc(100% - 130px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.greeting h1 {
+  font-size: clamp(30px, 8.4vw, 40px);
+  overflow-wrap: anywhere;
+}
+
+.countdown {
+  font-size: 16px;
+  color: var(--on-night-soft);
+}
+
+.countdown b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.4em;
+  color: var(--gold);
+}
+
+.night-note {
+  font-size: 16px;
+  color: var(--on-night-soft);
+  max-width: 22em;
+}
+
+/* A link written by hand, with a pen stroke under it. */
+.penlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-family: var(--font-hand);
+  font-size: 20px;
+  line-height: 1.2;
+  text-decoration: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' preserveAspectRatio='none'%3E%3Cpath d='M2 5c20-4 38 3 58-1s38-2 58 1' fill='none' stroke='%23f0c24b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+    0 calc(50% + 15px) / 100% 8px no-repeat;
+  transition: transform var(--quick) var(--ease);
+}
+
+.penlink:active {
+  transform: scale(0.96);
+}
+
+.penlink:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.paper .penlink,
+.note .penlink {
+  color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' preserveAspectRatio='none'%3E%3Cpath d='M2 5c20-4 38 3 58-1s38-2 58 1' fill='none' stroke='%2323201c' stroke-opacity='.55' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.paper .penlink[data-tone="danger"],
+.note .penlink[data-tone="danger"] {
+  color: var(--brick);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' preserveAspectRatio='none'%3E%3Cpath d='M2 5c20-4 38 3 58-1s38-2 58 1' fill='none' stroke='%23b03a0e' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* The folded letter that starts the journey */
+
+.blank-letter {
+  position: relative;
+  width: 232px;
+  min-height: 132px;
+  margin-top: var(--s3);
+  padding: 22px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s3);
+  text-align: left;
+  color: var(--ink);
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(transparent 0 27px, var(--rule-line) 27px 28px) 0 16px,
+    var(--paper);
+  box-shadow:
+    0 24px 44px -14px rgba(0, 0, 0, 0.6),
+    0 6px 14px rgba(0, 0, 0, 0.28);
+}
+
+.blank-letter span {
+  font-family: var(--font-hand);
+  font-size: 24px;
+  line-height: 28px;
+}
+
+.blank-letter svg {
+  align-self: flex-end;
+  color: var(--lacre);
+}
+
+/* ---------- Paper ---------- */
+
+.paper,
+.note {
+  color-scheme: light;
+}
+
+.paper {
+  position: relative;
+  color: var(--ink);
+  padding: calc(var(--rule) - 10px) 20px var(--rule) 58px;
+  border-radius: 5px;
+  background-color: var(--paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--rule-line) calc(var(--rule) - 1px) var(--rule));
+  background-position:
+    0 0,
+    0 calc(var(--rule) - 10px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    inset 0 -30px 40px -30px rgba(120, 90, 30, 0.16),
+    0 34px 60px -22px rgba(0, 0, 0, 0.7),
+    0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+/* The red margin line of a school notebook. Stars go to its left. */
+.paper::before {
+  content: "";
+  position: absolute;
+  left: 46px;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--margin-line);
+}
+
+.paper-title {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: calc(var(--rule) * 2);
+  height: calc(var(--rule) * 2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.written,
+.pencil {
+  font-family: var(--font-hand);
+  line-height: var(--rule);
+  min-height: var(--rule);
+}
+
+.written {
+  font-size: 22px;
+}
+
+.pencil {
+  display: block;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--pencil);
+  overflow-wrap: anywhere;
+}
+
+.pencil[data-tone="action"] {
+  color: var(--lacre);
+  font-weight: 400;
+}
+
+.pencil[data-tone="amber"] {
+  color: var(--amber);
+  font-weight: 400;
+}
+
+.pencil[data-tone="brick"] {
+  color: var(--brick);
+  font-weight: 400;
+}
+
+.pencil[data-tone="pine"] {
+  color: var(--pine);
+  font-weight: 400;
+}
+
+/* One wish: a line of the letter, and a pencil note under it. */
+
+.line {
+  position: relative;
+}
+
+.line-main {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s3);
+  text-align: left;
+  border-radius: 3px;
+  transition: background-color var(--quick) var(--ease);
+}
+
+.line-main:active {
+  background-color: rgba(240, 194, 75, 0.22);
+}
+
+.line-main .written:first-of-type {
+  overflow-wrap: anywhere;
+}
+
+.line-main .pencil {
+  grid-column: 1 / -1;
+}
+
+.sticker {
+  position: absolute;
+  left: -50px;
+  top: 5px;
+  display: block;
+  pointer-events: none;
+}
+
+.wish-star[data-on="true"] {
+  fill: var(--gold);
+  stroke: #b98a12;
+  filter: drop-shadow(0 1px 1px rgba(120, 80, 0, 0.35));
+}
+
+.wish-star[data-on="false"] {
+  fill: none;
+  stroke: rgba(108, 99, 89, 0.5);
+  stroke-dasharray: 2.5 2.5;
+}
+
+/* Writing straight onto the paper */
+
+.hand-input {
+  width: 100%;
+  height: var(--rule);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  line-height: var(--rule);
+  caret-color: var(--lacre);
+  /* The focus mark is a stroke of highlighter on the line. */
+  transition: box-shadow var(--calm) var(--ease);
+}
+
+.hand-input::placeholder {
+  color: rgba(35, 32, 28, 0.36);
+}
+
+.hand-input:focus {
+  box-shadow: inset 0 -12px 0 -1px rgba(240, 194, 75, 0.4);
+}
+
+.hand-input:disabled {
+  color: var(--pencil);
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s3);
+  align-items: center;
+}
+
+.composer-price {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  overflow: hidden;
+}
+
+.composer-price .hand-input {
+  width: 62px;
+  text-align: right;
+}
+
+.composer-price .written {
+  color: var(--pencil);
+}
+
+.ink-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  transition:
+    transform var(--quick) var(--pop),
+    opacity var(--quick) var(--ease);
+}
+
+.ink-dot:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+.ink-dot:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+/* The one line that adds a wish. Its plus sits in the margin, where the stars go. */
+.add-line {
+  position: relative;
+  width: 100%;
+  display: block;
+  margin-top: var(--rule);
+  text-align: left;
+  border-radius: 3px;
+  transition: background-color var(--quick) var(--ease);
+}
+
+.add-line:active {
+  background-color: rgba(240, 194, 75, 0.22);
+}
+
+.add-line .written {
+  display: block;
+  font-weight: 700;
+}
+
+.add-line .ink-dot {
+  position: absolute;
+  left: -52px;
+  top: 1px;
+}
+
+.paper ol:empty + .add-line {
+  margin-top: 0;
+}
+
+.paper-corner {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  gap: 2px;
+}
+
+.signature {
+  margin-top: var(--rule);
+  font-family: var(--font-hand);
+  font-size: 22px;
+  line-height: var(--rule);
+}
+
+.signature b {
+  font-weight: 700;
+  font-size: 26px;
+}
+
+/* ---------- The next thing to touch: a slow gold ring, one at a time ---------- */
+
+.pulse,
+.mini-seal[data-hot="true"]::after,
+.send-trigger[data-hot="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--gold);
+  opacity: 0;
+  pointer-events: none;
+  animation: pulse 2.6s var(--ease) infinite;
+}
+
+.pulse {
+  z-index: 5;
+  width: 78px;
+  height: 78px;
+  margin: -39px 0 0 -39px;
+}
+
+.blank-letter .pulse {
+  width: 52px;
+  height: 52px;
+  margin: 0;
+}
+
+.add-line[data-hot="true"] .ink-dot::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--lacre);
+  opacity: 0;
+  pointer-events: none;
+  animation: pulse 2.6s var(--ease) infinite;
+}
+
+.send-trigger[data-hot="true"]::after {
+  top: 68%;
+  width: 150px;
+  height: 150px;
+  margin: -75px 0 0 -75px;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  22% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* ---------- The open envelope: press and hold it to send the letter ---------- */
+
+.fades {
+  opacity: calc(1 - var(--sending, 0));
+}
+
+.send {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: 34px;
+  text-align: center;
+}
+
+.send-trigger {
+  position: relative;
+  width: 160px;
+  height: 162px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  transition: opacity var(--quick) var(--ease);
+}
+
+.send-trigger:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.send-envelope {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 236px;
+  height: 156px;
+  margin-left: -118px;
+  transform: scale(0.62);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.send-trigger[data-hot="true"] .send-envelope {
+  animation: envelope-invite 3.2s ease-in-out infinite;
+}
+
+@keyframes envelope-invite {
+  0%,
+  100% {
+    transform: scale(0.62) translateY(0);
+  }
+  50% {
+    transform: scale(0.65) translateY(-6px);
+  }
+}
+
+/* ---------- The wax seal: the one way to make something happen ---------- */
+
+.seal-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: -42px;
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+
+.seal-hold {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.seal-hold:disabled {
+  cursor: default;
+}
+
+.seal-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.seal-ring circle {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.wax {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
+  background: radial-gradient(circle at 34% 28%, #e2374f 0%, var(--lacre) 46%, var(--lacre-deep) 100%);
+  box-shadow:
+    inset 0 0 0 6px rgba(255, 255, 255, 0.12),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.3),
+    0 6px 14px rgba(0, 0, 0, 0.4);
+  color: #f8cbd3;
+  transition:
+    transform var(--calm) var(--pop),
+    opacity var(--calm) var(--ease);
+}
+
+.seal-hold[data-ready="true"] .wax {
+  animation: wax-invite 2.6s ease-in-out infinite;
+}
+
+.seal-hold[data-holding="true"] .wax {
+  animation: none;
+  transform: scale(0.9);
+}
+
+.seal-hold:disabled .wax {
+  background: none;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@keyframes wax-invite {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.seal-label {
+  font-family: var(--font-hand);
+  font-size: 19px;
+  line-height: 1.25;
+  color: var(--on-night);
+  max-width: 16em;
+}
+
+.seal-label[data-nudge="true"] {
+  animation: nudge 0.5s var(--ease) 1;
+}
+
+@keyframes nudge {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+/* A small seal for the smaller decisions */
+
+.seal-small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 56px;
+  font-family: var(--font-hand);
+  font-size: 22px;
+  color: var(--ink);
+}
+
+.seal-small .wax {
+  width: 52px;
+  height: 52px;
+}
+
+.seal-small:active .wax {
+  transform: scale(0.88);
+}
+
+.seal-small:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.on-night.seal-small {
+  color: var(--on-night);
+}
+
+/* ---------- Postage stamps: a choice of one ---------- */
+
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 8px;
+  padding: 6px 0;
+}
+
+.stamp {
+  position: relative;
+  display: block;
+  --hole: 4px;
+  padding: calc(var(--hole) + 3px);
+  background: #fffaf0;
+  -webkit-mask:
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--hole)) calc(100% - 2 * var(--hole)) no-repeat,
+    radial-gradient(var(--hole) at var(--hole) var(--hole), transparent 96%, #000) calc(-1 * var(--hole))
+      calc(-1 * var(--hole)) / calc(2 * var(--hole)) calc(2 * var(--hole));
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--hole)) calc(100% - 2 * var(--hole)) no-repeat,
+    radial-gradient(var(--hole) at var(--hole) var(--hole), transparent 96%, #000) calc(-1 * var(--hole))
+      calc(-1 * var(--hole)) / calc(2 * var(--hole)) calc(2 * var(--hole));
+  transition: transform var(--calm) var(--pop);
+}
+
+.stamp input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stamp-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 88px;
+  height: 64px;
+  background: #e8dcc0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.1;
+  text-align: center;
+  transition:
+    background-color var(--calm) var(--ease),
+    color var(--calm) var(--ease);
+}
+
+.stamp-face small {
+  font-family: var(--font-hand);
+  font-size: 13px;
+  color: var(--brick);
+}
+
+.stamp:has(input:checked) {
+  transform: rotate(-4deg) scale(1.06);
+}
+
+.stamp:has(input:checked) .stamp-face {
+  background: var(--night);
+  color: var(--gold);
+}
+
+.stamp:has(input:checked) .stamp-face small {
+  color: #ffb59c;
+}
+
+.stamp:has(input:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.stamp[data-late="true"]:not(:has(input:checked)) .stamp-face {
+  color: var(--pencil);
+}
+
+/* ---------- A note pinned over the scene ---------- */
+
+.note-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(5, 10, 31, 0.72);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.note-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.note {
+  pointer-events: auto;
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  padding: 34px 22px 18px;
+  color: var(--ink);
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--rule-line) calc(var(--rule) - 1px) var(--rule))
+      0 34px,
+    var(--paper);
+  box-shadow:
+    0 40px 70px -20px rgba(0, 0, 0, 0.75),
+    0 10px 22px rgba(0, 0, 0, 0.3);
+}
+
+/* A strip of tape holds the note. */
+.note::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 96px;
+  height: 26px;
+  margin-left: -48px;
+  background: rgba(240, 194, 75, 0.62);
+  transform: rotate(-2.5deg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.note-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--pencil);
+}
+
+.note h2 {
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: var(--rule);
+  padding-right: 34px;
+  overflow-wrap: anywhere;
+}
+
+.note-question {
+  display: block;
+  font-family: var(--font-hand);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: var(--rule);
+  color: var(--pencil);
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s3);
+  align-items: center;
+}
+
+/* ---------- Ceremonies: the envelope ---------- */
+
+.ritual {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.envelope {
+  position: relative;
+  width: 236px;
+  height: 156px;
+  perspective: 700px;
+}
+
+.envelope > * {
+  z-index: 2;
+}
+
+.envelope-body {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 10px;
+  background: #d6c39c;
+  box-shadow: 0 26px 50px -10px rgba(0, 0, 0, 0.6);
+}
+
+.envelope-front {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #f6ecd6, #ecdfc3);
+  clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
+}
+
+.envelope-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #e9dbbd, #dfcfab);
+  clip-path: polygon(0 100%, 50% 44%, 100% 100%);
+}
+
+.envelope-flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  height: 60%;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(180deg, #e6d6b6, #d9c79f);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0;
+  backface-visibility: visible;
+}
+
+.envelope-flap[data-front="true"] {
+  z-index: 4;
+}
+
+.envelope-letter {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: 14px;
+  height: 128px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(transparent 0 17px, var(--rule-line) 17px 18px) 0 20px / 100% 100% no-repeat,
+    var(--paper);
+}
+
+.seal {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 56%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  display: grid;
+  place-items: center;
+  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
+  background: radial-gradient(circle at 34% 28%, #e2374f 0%, var(--lacre) 46%, var(--lacre-deep) 100%);
+  box-shadow:
+    inset 0 0 0 5px rgba(255, 255, 255, 0.12),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.28),
+    0 3px 6px rgba(0, 0, 0, 0.35);
+  color: #f8cbd3;
+}
+
+.seal-button {
+  position: absolute;
+  z-index: 6;
+  inset: -20px;
+  border-radius: 20px;
+}
+
+.summons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.summons h1 {
+  max-width: 10.5em;
+  margin: 0 auto var(--s6);
+  font-size: clamp(32px, 9vw, 44px);
+}
+
+.summons .night-note {
+  margin-top: var(--s6);
+  font-family: var(--font-hand);
+  font-size: 20px;
+}
+
+/* ---------- Errands ---------- */
+
+.fold-cover {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s3);
+  min-height: calc(var(--rule) * 2);
+  text-align: left;
+}
+
+.fold-cover .written {
+  font-weight: 700;
+}
+
+.mini-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
+  background: radial-gradient(circle at 34% 28%, #e2374f 0%, var(--lacre) 46%, var(--lacre-deep) 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.12),
+    0 2px 5px rgba(0, 0, 0, 0.3);
+  color: #f8cbd3;
+}
+
+.errand {
+  position: relative;
+}
+
+.errand-main {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s3);
+  text-align: left;
+}
+
+.errand-main .written {
+  transition: color var(--calm) var(--ease);
+}
+
+.errand[data-bought="true"] .errand-main .written {
+  color: var(--pencil);
+}
+
+.tick {
+  position: absolute;
+  left: -49px;
+  top: 6px;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}
+
+.tick path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tick .box {
+  stroke: rgba(35, 32, 28, 0.6);
+  stroke-width: 1.6;
+}
+
+.tick .mark {
+  stroke: var(--pine);
+  stroke-width: 3;
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  transition: stroke-dashoffset var(--calm) var(--ease);
+}
+
+.errand[data-bought="true"] .tick .mark {
+  stroke-dashoffset: 0;
+}
+
+/* The shop, inside the sentence that says when to buy. */
+.shop-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* The rubber stamp that marks a gift as bought */
+.rubber {
+  position: absolute;
+  right: 0;
+  top: calc(var(--rule) + 2px);
+  padding: 1px 10px;
+  border: 2.5px solid var(--pine);
+  border-radius: 6px;
+  color: var(--pine);
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  transform: rotate(-7deg);
+  opacity: 0.88;
+  pointer-events: none;
+}
+
+.ledger-bar {
+  height: 5px;
+  margin: 16px 0 17px;
+  border-radius: 99px;
+  background: rgba(35, 32, 28, 0.12);
+  overflow: hidden;
+}
+
+.ledger-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--ink);
+  transition: width var(--slow) var(--ease);
+}
+
+/* ---------- Admin: the ledger of the royal postman ---------- */
+
+.ledger-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s3);
+  align-items: start;
+}
+
+.ledger-row .pencil {
+  grid-column: 1 / -1;
+}
+
+.ledger-actions {
+  display: flex;
+  gap: var(--s4);
+  align-items: center;
+  height: var(--rule);
+}
+
+.ledger-actions .penlink,
+.inline-links .penlink {
+  min-height: var(--rule);
+  font-size: 18px;
+  background-position: 0 calc(50% + 13px);
+}
+
+.inline-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s5);
+}
+
+.ledger-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: var(--s4);
+  align-items: center;
+  min-height: var(--rule);
+}
+
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--rule);
+  font-family: var(--font-hand);
+  font-size: 18px;
+  line-height: var(--rule);
+  color: var(--pencil);
+  cursor: pointer;
+}
+
+.check-line input {
+  position: absolute;
+  opacity: 0;
+}
+
+.check-line svg {
+  flex: none;
+}
+
+.check-line svg path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.check-line .box {
+  stroke: rgba(35, 32, 28, 0.6);
+  stroke-width: 1.6;
+}
+
+.check-line .mark {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  transition: stroke-dashoffset var(--calm) var(--ease);
+}
+
+.check-line input:checked + svg .mark {
+  stroke-dashoffset: 0;
+}
+
+.check-line input:focus-visible + svg {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.paper + .paper,
+.paper-gap {
+  margin-top: 26px;
+}
+
+.field-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s3);
+  align-items: center;
+}
+
+.field-line .hand-input {
+  width: 150px;
+  text-align: right;
+}
+
+.chalk-input {
+  width: 100%;
+  max-width: 300px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--on-night);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.5);
+  transition: box-shadow var(--calm) var(--ease);
+}
+
+.chalk-input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.chalk-input:focus {
+  box-shadow: inset 0 -3px 0 var(--gold);
+}
+
+.crowns-busy path {
+  animation: crown-hop 0.9s var(--ease) infinite;
+}
+
+.crowns-busy path:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.crowns-busy path:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+@keyframes crown-hop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-3px);
+  }
+}
+
+/* People who ask for less motion get the same journey without movement. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 1ms !important;
+  }
+}
