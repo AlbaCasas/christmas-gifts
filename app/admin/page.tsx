@@ -42,7 +42,7 @@ export default async function AdminPage({ searchParams }: Props) {
 
   return (
     <>
-      <Scene progress={progress} dim arrived={data.drawn && total > 0 && bought === total} />
+      <Scene progress={progress} dim />
       <Stage>
         <TopBar />
         <div className="greeting">

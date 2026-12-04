@@ -3,19 +3,15 @@
 /**
  * After the draw: what this person buys.
  * Each recipient starts as a sealed fold. The person opens them one by one,
- * so each name is its own small surprise. A bought gift gets a rubber stamp.
+ * so each name is its own small surprise. A bought gift gets a tick and a line through it.
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { burstFrom, buzz, sound } from "@/lib/fx";
-import { count, euros, longDay } from "@/lib/format";
+import { count, euros, shortDay } from "@/lib/format";
 import type { ErrandView } from "@/lib/view";
 import { TickBox } from "./Controls";
 import { External, SealCrown } from "./icons";
-
-function toneFor(errand: ErrandView): "amber" | "brick" | undefined {
-  return errand.urgency === "overdue" ? "brick" : errand.urgency === "soon" ? "amber" : undefined;
-}
 
 export function Errands({
   errands,
@@ -66,13 +62,13 @@ export function Errands({
   return (
     <motion.article
       className="paper"
-      initial={{ y: 90, opacity: 0, rotate: 3 }}
-      animate={{ y: 0, opacity: 1, rotate: 0.5 }}
-      transition={{ type: "spring", stiffness: 120, damping: 17, delay: 0.1 }}
+      initial={{ y: 60, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 130, damping: 19, delay: 0.1 }}
     >
       <h2 className="paper-title">Encargos reales</h2>
       <p className="pencil">
-        Guarda el secreto. Gastas {euros(total)} de {euros(budgetCents)}.
+        Gastas {euros(total)} de {euros(budgetCents)}
       </p>
 
       {[...groups.entries()].map(([owner, list], index) => {
@@ -113,33 +109,27 @@ export function Errands({
                             <span className="written">{errand.title}</span>
                             <span className="written num">{euros(errand.priceCents)}</span>
                           </button>
-                          {errand.bought ? (
-                            <p className="pencil">&nbsp;</p>
-                          ) : (
-                            <p className="pencil" data-tone={toneFor(errand)}>
-                              {errand.urgency === "overdue" ? "Va tarde. Cómpralo hoy en " : "Cómpralo en "}
-                              {errand.url ? (
-                                <a className="shop-link" href={errand.url} target="_blank" rel="noopener noreferrer">
-                                  {errand.shop}
-                                  <External size={14} />
-                                </a>
-                              ) : (
-                                "la tienda"
-                              )}
-                              {errand.urgency === "overdue" ? " con envío rápido." : ` hasta el ${longDay(errand.buyBy)}.`}
-                            </p>
-                          )}
-                          <AnimatePresence>
-                            {errand.bought && (
-                              <motion.span
-                                className="rubber"
-                                initial={{ scale: 2.4, opacity: 0, rotate: -22 }}
-                                animate={{ scale: 1, opacity: 0.88, rotate: -7 }}
-                                exit={{ opacity: 0 }}
-                                transition={{ duration: 0.22, ease: [0.3, 1.3, 0.6, 1] }}
+                          <AnimatePresence initial={false}>
+                            {!errand.bought && (
+                              <motion.p
+                                className="pencil errand-where"
+                                data-tone={errand.urgency === "calm" ? undefined : "brick"}
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 38, opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                                style={{ minHeight: 0, overflow: "hidden" }}
                               >
-                                Comprado
-                              </motion.span>
+                                {errand.url ? (
+                                  <a className="shop-link" href={errand.url} target="_blank" rel="noopener noreferrer">
+                                    <span>{errand.shop}</span>
+                                    <External size={14} />
+                                  </a>
+                                ) : (
+                                  <span>Sin tienda</span>
+                                )}
+                                <span>{errand.urgency === "overdue" ? "Cómpralo hoy" : `Hasta el ${shortDay(errand.buyBy)}`}</span>
+                              </motion.p>
                             )}
                           </AnimatePresence>
                         </li>

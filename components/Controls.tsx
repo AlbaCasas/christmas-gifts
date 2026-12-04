@@ -3,13 +3,13 @@
 /**
  * The controls of this world.
  * SealHold: press and hold the wax seal to make something final happen.
- * SealSmall: a small seal for a small decision.
- * Note: a slip of paper taped over the scene, for one question at a time.
+ * SealSmall: a red dot with words next to it, to answer a question.
+ * Note: a small sheet over the scene, for one question at a time.
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { burstFrom, buzz, sound } from "@/lib/fx";
-import { Close, SealCrown } from "./icons";
+import { ArrowLeft, Close, SealCrown } from "./icons";
 
 const HOLD_MS = 1100;
 const RING = 2 * Math.PI * 50;
@@ -151,22 +151,28 @@ export function SealSmall({
         onClick?.();
       }}
     >
-      <span className="wax">{icon}</span>
+      <span className="dot">{icon}</span>
       {children}
     </button>
   );
 }
 
-/** A slip of paper taped over the scene. Closes with Escape or a tap outside. */
+/**
+ * A small sheet over the scene. It sits near the top of the screen, so the
+ * phone keyboard never covers it. Closes with Escape or a tap outside.
+ */
 export function Note({
   open,
   title,
   onClose,
+  onBack,
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  /** Shows an arrow to go to the question before this one. */
+  onBack?: () => void;
   children: ReactNode;
 }) {
   const slip = useRef<HTMLDivElement>(null);
@@ -208,14 +214,23 @@ export function Note({
               aria-modal="true"
               aria-label={title}
               tabIndex={-1}
-              initial={{ opacity: 0, y: 60, rotate: 5, scale: 0.92 }}
-              animate={{ opacity: 1, y: 0, rotate: 1.1, scale: 1 }}
-              exit={{ opacity: 0, y: 40, rotate: -3, scale: 0.96, transition: { duration: 0.18 } }}
-              transition={{ type: "spring", stiffness: 320, damping: 24 }}
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16, transition: { duration: 0.16 } }}
+              transition={{ type: "spring", stiffness: 340, damping: 28 }}
             >
-              <button type="button" className="note-close" onClick={onClose} aria-label="Cerrar">
-                <Close />
-              </button>
+              <div className="note-top">
+                {onBack ? (
+                  <button type="button" onClick={onBack} aria-label="Pregunta anterior">
+                    <ArrowLeft />
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <button type="button" onClick={onClose} aria-label="Cerrar">
+                  <Close />
+                </button>
+              </div>
               <h2>{title}</h2>
               {children}
             </motion.div>

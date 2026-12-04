@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * Everything that moves in the air: twinkling stars, snow, a shooting star
- * now and then, and the gold dust that other components ask for.
+ * Everything that moves in the air: small stars that twinkle, light snow,
+ * a shooting star now and then, and the gold dust that other components ask for.
  *
- * Two canvases share one animation loop. The back one is behind the letter.
- * The front one is over it, for the dust and a few close snowflakes, which
- * gives the scene depth.
+ * Two canvases share one animation loop. The back one is behind the page.
+ * The front one is over it and only shows the gold dust.
+ * All of it is small, white and sharp: it must never look like dirt on the screen.
  */
 import { useEffect, useRef } from "react";
 import { onBurst } from "@/lib/fx";
 
 type Star = { x: number; y: number; r: number; phase: number; speed: number };
-type Flake = { x: number; y: number; r: number; vy: number; sway: number; phase: number; gold: boolean; near: boolean };
+type Flake = { x: number; y: number; r: number; vy: number; sway: number; phase: number };
 type Dust = { x: number; y: number; vx: number; vy: number; life: number; span: number; r: number; spin: number };
 type Shooting = { x: number; y: number; vx: number; vy: number; life: number };
 
@@ -52,28 +52,27 @@ export function SceneCanvas() {
       fc!.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const area = width * height;
-      stars = Array.from({ length: Math.min(140, Math.round(area / 6500)) }, () => ({
+      stars = Array.from({ length: Math.min(90, Math.round(area / 9000)) }, () => ({
         x: Math.random() * width,
-        y: Math.random() * height * 0.82,
-        r: rand(0.4, 1.5),
+        y: Math.random() * height * 0.66,
+        r: rand(0.5, 1.2),
         phase: rand(0, Math.PI * 2),
-        speed: rand(0.3, 1.4),
+        speed: rand(0.3, 1.2),
       }));
-      const far = Math.min(80, Math.round(area / 11000));
-      flakes = Array.from({ length: far + 7 }, (_, i) => makeFlake(i >= far, true));
+      flakes = Array.from({ length: Math.min(46, Math.round(area / 16000)) }, () => makeFlake(true));
       if (still) drawStill();
     }
 
-    function makeFlake(near: boolean, anywhere: boolean): Flake {
+    function makeFlake(anywhere: boolean): Flake {
+      // Bigger flakes are closer: they fall faster and sway more.
+      const r = rand(0.9, 2.1);
       return {
         x: Math.random() * width,
-        y: anywhere ? Math.random() * height : -10,
-        r: near ? rand(2.6, 4.6) : rand(0.7, 2.2),
-        vy: near ? rand(34, 52) : rand(9, 26),
-        sway: near ? rand(14, 26) : rand(5, 16),
+        y: anywhere ? Math.random() * height : -6,
+        r,
+        vy: 10 + r * 11,
+        sway: 3 + r * 5,
         phase: rand(0, Math.PI * 2),
-        gold: Math.random() < 0.16,
-        near,
       };
     }
 
@@ -161,28 +160,18 @@ export function SceneCanvas() {
         if (fade <= 0) shooting = null;
       }
 
+      bc!.fillStyle = "#ffffff";
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
         f.y += f.vy * dt;
-        f.x += Math.sin(t * 0.6 + f.phase) * f.sway * dt + 4 * dt;
-        if (f.y > height + 12 || f.x > width + 12) flakes[i] = makeFlake(f.near, false);
-        const ctx = f.near ? fc! : bc!;
-        const tone = f.gold ? GOLD : "255, 255, 255";
-        if (f.near) {
-          const soft = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2.2);
-          soft.addColorStop(0, `rgba(${tone}, 0.42)`);
-          soft.addColorStop(1, `rgba(${tone}, 0)`);
-          ctx.fillStyle = soft;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r * 2.2, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillStyle = `rgba(${tone}, ${0.4 + 0.4 * (f.r / 2.2)})`;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        f.x += Math.sin(t * 0.6 + f.phase) * f.sway * dt;
+        if (f.y > height + 6) flakes[i] = makeFlake(false);
+        bc!.globalAlpha = 0.35 + 0.25 * f.r;
+        bc!.beginPath();
+        bc!.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        bc!.fill();
       }
+      bc!.globalAlpha = 1;
 
       for (let i = dust.length - 1; i >= 0; i--) {
         const d = dust[i];

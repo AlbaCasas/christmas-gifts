@@ -29,6 +29,13 @@ export const ArrowRight = (p: IconProps) => (
   </Icon>
 );
 
+export const ArrowLeft = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19 12H5" />
+    <path d="m11 6-6 6 6 6" />
+  </Icon>
+);
+
 /** A quill: the invitation to write. */
 export const Quill = (p: IconProps) => (
   <Icon strokeWidth={1.7} {...p}>
@@ -51,39 +58,10 @@ export const Check = (p: IconProps) => (
   </Icon>
 );
 
-export const Warning = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M12 3.5 2.5 20h19L12 3.5z" />
-    <path d="M12 10v4.5" />
-    <path d="M12 17.3h.01" />
-  </Icon>
-);
-
-export const Clock = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
-  </Icon>
-);
-
 export const Close = (p: IconProps) => (
   <Icon {...p}>
     <path d="m6 6 12 12" />
     <path d="M18 6 6 18" />
-  </Icon>
-);
-
-export const Share = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M12 15V4" />
-    <path d="m7.5 8 4.5-4.5L16.5 8" />
-    <path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13" />
-  </Icon>
-);
-
-export const Pencil = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z" />
   </Icon>
 );
 
@@ -94,19 +72,10 @@ export const External = (p: IconProps) => (
   </Icon>
 );
 
-/** The star that marks a wish. `on` fills it with gold. */
-export function WishStar({ on, size = 24 }: { on: boolean; size?: number }) {
+/** The gold star of a wish that is ready. */
+export function WishStar({ size = 24 }: { size?: number }) {
   return (
-    <svg
-      className="wish-star"
-      data-on={on}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      strokeWidth={1.4}
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
+    <svg className="wish-star" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path d="m12 2.6 2.85 6 6.55.9-4.75 4.55 1.15 6.5L12 17.5l-5.8 3.05 1.15-6.5L2.6 9.5l6.55-.9z" />
     </svg>
   );

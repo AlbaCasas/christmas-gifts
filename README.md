@@ -95,12 +95,12 @@ app/
   globals.css         the design system (see DESIGN.md)
 components/
   Journey.tsx         the scenes of one person and the moves between them
-  Scene.tsx           the night: sky, star, dunes, village, caravan
+  Scene.tsx           the night: sky, star, dunes, caravan
   SceneCanvas.tsx     stars, snow, shooting stars, gold dust
   Letter.tsx          the letter and the note for the shop
   Errands.tsx         what a person buys
   Rituals.tsx         the envelope: send and reveal
-  Controls.tsx        hold-to-seal, small seal, taped note
+  Controls.tsx        hold-to-seal, red dot, the question note
   admin/Ledger.tsx    family, rules and draw
 lib/
   allocate.ts         the draw

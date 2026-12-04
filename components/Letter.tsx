@@ -17,21 +17,19 @@ import { buzz, sound } from "@/lib/fx";
 import { euros, longDay } from "@/lib/format";
 import { buyBy, isLate, parseLink, parsePrice, type Day } from "@/lib/rules";
 import type { WishView } from "@/lib/view";
-import { Note, SealSmall } from "./Controls";
+import { Note, SealSmall, TickBox } from "./Controls";
 import { ArrowRight, Check, Plus, WishStar } from "./icons";
 import { HoldToSend } from "./Rituals";
 
-type Tone = "action" | "amber" | "brick";
-
 /** What a wish still needs, in one short line. A wish that is ready needs no words. */
-function noteFor(wish: WishView, maxPriceCents: number): { text: string; tone: Tone } | null {
+function noteFor(wish: WishView, maxPriceCents: number): string | null {
   switch (wish.status) {
     case "incomplete":
-      return { text: "Toca para decir dónde lo venden", tone: "action" };
+      return "Toca para decir dónde lo venden";
     case "late":
-      return { text: "No llega a tiempo. Toca aquí", tone: "brick" };
+      return "No llega a tiempo. Toca aquí";
     case "pricey":
-      return { text: `Supera el máximo de ${euros(maxPriceCents)}`, tone: "amber" };
+      return `Supera el máximo de ${euros(maxPriceCents)}`;
     default:
       return null;
   }
@@ -85,9 +83,9 @@ export function Letter({
       <div className="fades">
         <motion.article
           className="paper"
-          initial={{ y: 90, opacity: 0, rotate: -4 }}
-          animate={{ y: 0, opacity: 1, rotate: -0.6 }}
-          transition={{ type: "spring", stiffness: 120, damping: 17, delay: 0.1 }}
+          initial={{ y: 60, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 130, damping: 19, delay: 0.1 }}
           aria-label={`Tu carta. ${gold} de ${wishes.length} regalos listos.`}
         >
           <h2 className="paper-title" style={{ fontSize: "clamp(22px, 6.4vw, 28px)" }}>
@@ -98,7 +96,6 @@ export function Letter({
             <AnimatePresence initial={false}>
               {rows.map(({ wish, key }) => {
                 const note = noteFor(wish, maxPriceCents);
-                const on = wish.status === "ok";
                 return (
                   <motion.li
                     key={key}
@@ -111,15 +108,15 @@ export function Letter({
                     transition={{ duration: 0.3 }}
                   >
                     <AnimatePresence initial={false}>
-                      {on && (
+                      {wish.status === "ok" && (
                         <motion.span
                           className="sticker"
-                          initial={settled ? { scale: 0, rotate: -120 } : false}
-                          animate={{ scale: 1, rotate: -8 }}
+                          initial={settled ? { scale: 0, rotate: -90 } : false}
+                          animate={{ scale: 1, rotate: 0 }}
                           exit={{ scale: 0 }}
-                          transition={{ type: "spring", stiffness: 380, damping: 12, delay: settled ? 0.5 : 0 }}
+                          transition={{ type: "spring", stiffness: 380, damping: 14, delay: settled ? 0.5 : 0 }}
                         >
-                          <WishStar on size={28} />
+                          <WishStar size={26} />
                         </motion.span>
                       )}
                     </AnimatePresence>
@@ -142,8 +139,8 @@ export function Letter({
                         {euros(wish.priceCents)}
                       </motion.span>
                       {note && (
-                        <span className="pencil" data-tone={note.tone}>
-                          {note.text}
+                        <span className="pencil" data-tone="action">
+                          {note}
                         </span>
                       )}
                     </button>
@@ -155,7 +152,7 @@ export function Letter({
 
           {/* The one thing to do on this sheet. */}
           <button type="button" className="add-line" data-hot={wishes.length === 0} onClick={onNew}>
-            <span className="ink-dot" aria-hidden="true">
+            <span className="dot" aria-hidden="true">
               <Plus size={20} />
             </span>
             <span className="written">{wishes.length === 0 ? "Escribe tu primer regalo" : "Añadir otro regalo"}</span>
@@ -170,26 +167,17 @@ export function Letter({
         </motion.article>
       </div>
 
-      <AnimatePresence>
-        {wishes.length > 0 && (
+      {/* The envelope comes when the letter can be sent. Before that, each wish says what it needs. */}
+      <AnimatePresence initial={false}>
+        {missing <= 0 && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.4, y: -30 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.6 }}
-            transition={{ type: "spring", stiffness: 260, damping: 18, delay: settled ? 0 : 0.5 }}
+            key="send"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ type: "spring", stiffness: 240, damping: 20, delay: 0.3 }}
           >
-            <HoldToSend
-              label="Mantén pulsado el sobre para enviar"
-              waiting={
-                missing === 1
-                  ? "Te falta 1 regalo con tienda para poder enviarla"
-                  : `Te faltan ${Math.max(1, missing)} regalos con tienda para poder enviarla`
-              }
-              disabled={missing > 0}
-              hot
-              onSeal={onSeal}
-              onFlown={onFlown}
-            />
+            <HoldToSend label="Mantén pulsado el sobre para enviar" hot onSeal={onSeal} onFlown={onFlown} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -206,8 +194,11 @@ const QUESTIONS: Record<Step, string> = {
   where: "¿Dónde lo venden?",
   when: "¿Cuánto tarda en llegar?",
 };
+const BEFORE: Record<Step, Step | null> = { what: null, price: "what", where: "price", when: "where" };
+const BAD_LINK = "Ese enlace no parece de una tienda. Cópialo de la página del producto.";
 
-function Stamps({
+/** How long the gift takes to arrive: a short list, one tick. */
+function Choices({
   reyes,
   today,
   days,
@@ -219,45 +210,33 @@ function Stamps({
   onPick: (days: number) => void;
 }) {
   return (
-    <div className="stamps" role="radiogroup" aria-label="Cuánto tarda en llegar">
-      {SHIPPING_OPTIONS.map((option, i) => {
+    <div className="choices" role="radiogroup" aria-label={QUESTIONS.when}>
+      {SHIPPING_OPTIONS.map((option) => {
         const tooLate = isLate(reyes, option.days, today);
+        const on = days === option.days;
         return (
-          // The outer element comes in. The stamp itself tilts when chosen (CSS).
-          <motion.div
+          <button
             key={option.days}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.06 + i * 0.05, duration: 0.3 }}
+            type="button"
+            className="choice"
+            role="radio"
+            aria-checked={on}
+            data-on={on}
+            data-late={tooLate}
+            onClick={() => {
+              buzz(10);
+              sound.tick();
+              onPick(option.days);
+            }}
           >
-            <label className="stamp" data-late={tooLate}>
-              <input
-                type="radio"
-                name="shipping"
-                value={option.days}
-                checked={days === option.days}
-                onChange={() => {
-                  buzz(10);
-                  sound.tick();
-                  onPick(option.days);
-                }}
-              />
-              <span className="stamp-face">
-                {option.label}
-                {tooLate && <small>no llega</small>}
-              </span>
-            </label>
-          </motion.div>
+            <TickBox className="tick" />
+            <span>{option.label}</span>
+            {tooLate && <small>no llega</small>}
+          </button>
         );
       })}
     </div>
   );
-}
-
-function arrival(reyes: Day, today: Day, days: number | null): { text: string; tone?: "brick" | "pine" } {
-  if (days === null) return { text: " " };
-  if (isLate(reyes, days, today)) return { text: "No llega antes de Reyes. Prueba con otra tienda.", tone: "brick" };
-  return { text: `Llega a tiempo si se compra hasta el ${longDay(buyBy(reyes, days))}.`, tone: "pine" };
 }
 
 /** A new wish, in four small questions. The third and fourth can wait. */
@@ -284,6 +263,7 @@ export function WishFlow({
   const [error, setError] = useState<string | null>(null);
   const [canPaste, setCanPaste] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const finishing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -294,6 +274,8 @@ export function WishFlow({
     setDays(null);
     setError(null);
     setCanPaste(typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function");
+    // A note that closes takes its last answer with it.
+    return () => clearTimeout(finishing.current);
   }, [open]);
 
   // Each question starts with the cursor on its line.
@@ -307,6 +289,7 @@ export function WishFlow({
   function go(next: Step) {
     buzz(6);
     setError(null);
+    setDays(null);
     setStep(next);
   }
 
@@ -321,11 +304,16 @@ export function WishFlow({
       return go("where");
     }
     if (step === "where") {
-      if (!parseLink(link)) return setError("Ese enlace no parece de una tienda. Cópialo de la página del producto.");
+      if (!parseLink(link)) return setError(BAD_LINK);
       return go("when");
     }
-    if (days === null) return setError("Toca un sello.");
-    onDone(title, price, link, days);
+  }
+
+  /** The last answer: the tick draws itself, then the wish goes to the letter. */
+  function pick(picked: number) {
+    if (days !== null) return;
+    setDays(picked);
+    finishing.current = setTimeout(() => onDone(title, price, link, picked), 480);
   }
 
   async function paste() {
@@ -340,18 +328,15 @@ export function WishFlow({
     }
   }
 
-  const back: Record<Step, Step | null> = { what: null, price: "what", where: "price", when: "where" };
-  const when = arrival(reyes, today, days);
-  const hint: { text: string; tone?: "brick" | "amber" | "pine" } = error
-    ? { text: error, tone: "brick" }
+  const before = BEFORE[step];
+  const hint = error
+    ? error
     : step === "price" && over
-      ? { text: `El máximo por regalo es ${euros(maxPriceCents)}. Puedes añadirlo igual.`, tone: "amber" }
-      : step === "when"
-        ? when
-        : { text: " " };
+      ? `El máximo por regalo es ${euros(maxPriceCents)}. Puedes añadirlo igual.`
+      : " ";
 
   return (
-    <Note open={open} title={QUESTIONS[step]} onClose={onClose}>
+    <Note open={open} title={QUESTIONS[step]} onClose={onClose} onBack={before ? () => go(before) : undefined}>
       <form onSubmit={submit} noValidate>
         {step !== "what" && (
           <p className="pencil">
@@ -363,10 +348,10 @@ export function WishFlow({
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 26 }}
+            initial={{ opacity: 0, x: 22 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -26 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, x: -22 }}
+            transition={{ duration: 0.18 }}
           >
             {step === "what" && (
               <input
@@ -429,48 +414,38 @@ export function WishFlow({
                   autoComplete="off"
                   enterKeyHint="next"
                 />
-                {canPaste && (
-                  <button type="button" className="penlink" style={{ minHeight: 38 }} onClick={paste}>
+                {canPaste && link === "" && (
+                  <button type="button" className="penlink" onClick={paste}>
                     Pegar
                   </button>
                 )}
               </div>
             )}
 
-            {step === "when" && (
-              <Stamps
-                reyes={reyes}
-                today={today}
-                days={days}
-                onPick={(picked) => {
-                  setDays(picked);
-                  setError(null);
-                }}
-              />
-            )}
+            {step === "when" && <Choices reyes={reyes} today={today} days={days} onPick={pick} />}
           </motion.div>
         </AnimatePresence>
 
-        <p className="pencil" role="status" data-tone={hint.tone}>
-          {hint.text}
-        </p>
-
-        <div className="note-actions">
-          {step === "where" ? (
-            <button type="button" className="penlink" onClick={() => onDone(title, price)}>
-              Lo pongo luego
-            </button>
-          ) : back[step] ? (
-            <button type="button" className="penlink" onClick={() => go(back[step]!)}>
-              Atrás
-            </button>
-          ) : (
-            <span />
-          )}
-          <SealSmall type="submit" icon={step === "when" ? <Check size={24} /> : <ArrowRight size={24} />}>
-            {step === "when" ? "Añadir a la carta" : "Siguiente"}
-          </SealSmall>
-        </div>
+        {/* The last question answers itself with one tap. The others need "Siguiente". */}
+        {step !== "when" && (
+          <>
+            <p className="pencil" role="status" data-tone={error ? "brick" : undefined}>
+              {hint}
+            </p>
+            <div className="note-actions">
+              {step === "where" ? (
+                <button type="button" className="penlink" onClick={() => onDone(title, price)}>
+                  Lo pongo luego
+                </button>
+              ) : (
+                <span />
+              )}
+              <SealSmall type="submit" icon={<ArrowRight size={24} />}>
+                Siguiente
+              </SealSmall>
+            </div>
+          </>
+        )}
       </form>
     </Note>
   );
@@ -525,19 +500,19 @@ export function ShopNote({
   function save(event: FormEvent) {
     event.preventDefault();
     if (!shown) return;
-    if (!parseLink(link)) {
-      setError("Ese enlace no parece de una tienda. Cópialo de la página del producto.");
-      return;
-    }
-    if (days === null) {
-      setError("Toca un sello: cuánto tarda en llegar.");
-      return;
-    }
+    if (!parseLink(link)) return setError(BAD_LINK);
+    if (days === null) return setError("Marca cuánto tarda en llegar.");
     onSave(shown, link, days);
   }
 
   const linkOk = parseLink(link) !== null;
-  const when = arrival(reyes, today, days);
+  const status: { text: string; tone?: "brick" | "pine" } = error
+    ? { text: error, tone: "brick" }
+    : days === null
+      ? { text: " " }
+      : isLate(reyes, days, today)
+        ? { text: "No llega antes de Reyes. Prueba con otra tienda.", tone: "brick" }
+        : { text: `Llega a tiempo si se compra hasta el ${longDay(buyBy(reyes, days))}.`, tone: "pine" };
 
   return (
     <Note open={wish !== null} title={shown ? `${shown.title}, ${euros(shown.priceCents)}` : ""} onClose={onClose}>
@@ -545,7 +520,7 @@ export function ShopNote({
       {shown && !locked && (
         <form onSubmit={save} noValidate>
           <label className="note-question" htmlFor="wish-link">
-            ¿Dónde lo venden?
+            {QUESTIONS.where}
           </label>
           <div className="field-row">
             <input
@@ -563,8 +538,8 @@ export function ShopNote({
               spellCheck={false}
               autoComplete="off"
             />
-            {canPaste && (
-              <button type="button" className="penlink" style={{ minHeight: 38 }} onClick={paste}>
+            {canPaste && link === "" && (
+              <button type="button" className="penlink" onClick={paste}>
                 Pegar
               </button>
             )}
@@ -580,8 +555,10 @@ export function ShopNote({
                 transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
                 style={{ overflow: "hidden" }}
               >
-                <legend className="note-question">¿Cuánto tarda en llegar?</legend>
-                <Stamps
+                <legend className="note-question" style={{ paddingTop: 8 }}>
+                  {QUESTIONS.when}
+                </legend>
+                <Choices
                   reyes={reyes}
                   today={today}
                   days={days}
@@ -594,8 +571,8 @@ export function ShopNote({
             )}
           </AnimatePresence>
 
-          <p className="pencil" role="status" data-tone={error ? "brick" : when.tone}>
-            {error ?? when.text}
+          <p className="pencil" role="status" data-tone={status.tone}>
+            {status.text}
           </p>
 
           <div className="note-actions">

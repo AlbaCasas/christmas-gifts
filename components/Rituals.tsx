@@ -55,17 +55,12 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3;
 
 export function HoldToSend({
   label,
-  waiting,
-  disabled,
   hot,
   onSeal,
   onFlown,
 }: {
   label: string;
-  /** Shown instead of the label while the letter cannot be sent. */
-  waiting: string;
-  disabled: boolean;
-  /** True when this is the next thing to touch. It gets the gold pulse. */
+  /** True when this is the next thing to touch. The envelope then rises and falls. */
   hot: boolean;
   /** The seal is set. Save now. */
   onSeal: () => void;
@@ -156,7 +151,7 @@ export function HoldToSend({
   }
 
   function begin() {
-    if (disabled || state.current.done || state.current.holding) return;
+    if (state.current.done || state.current.holding) return;
     if (shortTaps.current >= 2) return; // the ceremony already plays by itself
     if (still) {
       // No ceremony: seal at once and move on.
@@ -207,7 +202,7 @@ export function HoldToSend({
 
   // Screen readers send a click with no pointer. The ceremony then plays by itself.
   function onClick(event: MouseEvent) {
-    if (event.detail !== 0 || disabled || state.current.done || state.current.holding) return;
+    if (event.detail !== 0 || state.current.done || state.current.holding) return;
     if (still) return begin();
     measure();
     setActive(true);
@@ -221,8 +216,7 @@ export function HoldToSend({
         ref={trigger}
         type="button"
         className="send-trigger"
-        data-hot={hot && !disabled && !active}
-        disabled={disabled}
+        data-hot={hot && !active}
         aria-label={label}
         style={{ opacity: active ? 0 : undefined }}
         onPointerDown={(event) => {
@@ -241,7 +235,7 @@ export function HoldToSend({
         </span>
       </button>
       <p className="seal-label fades" data-nudge={nudge} aria-live="polite">
-        {disabled ? waiting : label}
+        {label}
       </p>
 
       {/* On the page body, so no moving parent can shift it. */}
@@ -254,7 +248,7 @@ export function HoldToSend({
               letter={<motion.div className="envelope-letter" style={{ y: letterY }} />}
               flap={<motion.div className="envelope-flap" data-front={flapInFront} style={{ rotateX: flapTurn }} />}
               seal={
-                <motion.div ref={sealRef} className="seal" style={{ scale: sealScale, opacity: sealOpacity, rotate: -8 }}>
+                <motion.div ref={sealRef} className="seal" style={{ scale: sealScale, opacity: sealOpacity }}>
                   <SealCrown />
                 </motion.div>
               }
@@ -311,7 +305,7 @@ export function Summons({
       </motion.h1>
       <motion.div
         style={{ position: "relative" }}
-        animate={opening || still ? { y: 0, rotate: 0 } : { y: [0, -7, 0], rotate: [-1.5, 1.5, -1.5] }}
+        animate={opening || still ? { y: 0 } : { y: [0, -8, 0] }}
         transition={opening || still ? { duration: 0.2 } : { duration: 4, repeat: Infinity, ease: "easeInOut" }}
       >
         <EnvelopeShell
@@ -333,30 +327,33 @@ export function Summons({
             />
           }
           seal={
-            <>
-              {/* The seal is two halves, so it can break in the middle. */}
-              {[-1, 1].map((side) => (
-                <motion.div
-                  key={side}
-                  className="seal"
-                  style={{
-                    rotate: -8,
-                    clipPath:
-                      side < 0 ? "polygon(0 0, 54% 0, 46% 100%, 0 100%)" : "polygon(54% 0, 100% 0, 100% 100%, 46% 100%)",
-                  }}
-                  initial={false}
-                  animate={
-                    opening
-                      ? { x: side * 26, y: 54, rotate: -8 + side * 38, opacity: 0 }
-                      : { x: 0, y: 0, rotate: -8, opacity: 1 }
-                  }
-                  transition={{ duration: 0.5, ease: [0.5, 0, 0.9, 0.5] }}
-                >
+            opening ? (
+              // The seal breaks in two halves that fall away.
+              <>
+                {[-1, 1].map((side) => (
+                  <motion.div
+                    key={side}
+                    className="seal"
+                    style={{
+                      clipPath:
+                        side < 0 ? "polygon(0 0, 54% 0, 46% 100%, 0 100%)" : "polygon(54% 0, 100% 0, 100% 100%, 46% 100%)",
+                    }}
+                    initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
+                    animate={{ x: side * 26, y: 54, rotate: side * 38, opacity: 0 }}
+                    transition={{ duration: 0.5, ease: [0.5, 0, 0.9, 0.5] }}
+                  >
+                    <SealCrown />
+                  </motion.div>
+                ))}
+              </>
+            ) : (
+              <>
+                <div className="seal">
                   <SealCrown />
-                </motion.div>
-              ))}
-              {!opening && <span className="pulse" style={{ left: "50%", top: "56%" }} />}
-            </>
+                </div>
+                <span className="pulse" style={{ left: "50%", top: "56%" }} />
+              </>
+            )
           }
         />
         {!opening && (

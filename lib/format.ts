@@ -19,6 +19,12 @@ export function longDay(day: Day): string {
   return `${date} de ${MONTHS[month - 1]}`;
 }
 
+/** "2026-12-14" -> "14 dic". */
+export function shortDay(day: Day): string {
+  const [, month, date] = day.split("-").map(Number);
+  return `${date} ${MONTHS[month - 1].slice(0, 3)}`;
+}
+
 /** ["Ana", "Luis", "Paco"] -> "Ana, Luis y Paco". */
 export function listNames(names: string[]): string {
   if (names.length <= 1) return names.join("");

@@ -1,38 +1,40 @@
 /*
  * Noche de Reyes: the design system of this app.
  *
- * The app is one living scene, not a set of screens. Things on screen are
- * objects from that night: a sheet of ruled paper, a wax seal, postage
- * stamps, a rubber stamp. There are no boxes, borders or pills.
+ * One quiet night scene and a few paper objects on top of it.
+ * Every surface has one flat color. There are no textures, no tilted
+ * sheets and no decoration that does not help the person do something.
  *
  * Order of this file: tokens, base, scene, words on the night, paper,
- * controls (seal, stamps, links), notes, ceremonies, errands, admin.
+ * actions, the note, the envelope, errands, admin.
  * DESIGN.md explains each part.
  */
 
 :root {
   /* The night */
-  --night-top: #050a1f;
-  --night: #0d1b3f;
-  --night-low: #24377c;
+  --sky-top: #070d26;
+  --sky-low: #13225a;
+  --ground-far: #182a63;
+  --ground: #0a1232;
   --on-night: #ffffff;
   --on-night-soft: #c5cfee;
   --gold: #f0c24b;
 
   /* The paper and its inks */
   --paper: #fbf5e6;
-  --paper-shade: #efe5cc;
-  --rule-line: rgba(64, 96, 160, 0.2);
-  --margin-line: rgba(196, 18, 48, 0.34);
+  --rule-line: rgba(64, 96, 160, 0.16);
+  --margin-line: rgba(196, 18, 48, 0.28);
   --ink: #23201c;
   --pencil: #6c6359;
   --lacre: #c41230;
-  --lacre-deep: #8e0b21;
-
-  /* Meaning. Each color always comes with words or an icon. */
   --pine: #1c6b3b;
-  --amber: #8a5a00;
-  --brick: #b03a0e;
+  --star: #e9b320;
+
+  /* The envelope: four flat tones of the same paper */
+  --env-inside: #d8c7a2;
+  --env-flap: #e3d3b1;
+  --env-pocket: #f4ead4;
+  --env-fold: #ebdfc4;
 
   /* Type */
   --font-display: "Yeseva One", Georgia, "Times New Roman", serif;
@@ -49,6 +51,12 @@
   --s4: 16px;
   --s5: 24px;
   --s6: 32px;
+
+  /* One shadow for every paper object */
+  --lift: 0 18px 40px rgba(0, 0, 0, 0.36);
+
+  /* The ring around the next thing to touch. Gold on the night, red on paper. */
+  --ring: var(--gold);
 
   /* Motion */
   --quick: 140ms;
@@ -75,7 +83,7 @@ html {
 body {
   margin: 0;
   min-height: 100%;
-  background: var(--night-top);
+  background: var(--sky-top);
   color: var(--on-night);
   font-family: var(--font-text);
   font-size: 16px;
@@ -136,7 +144,6 @@ a {
   border-radius: 3px;
 }
 
-/* A writing line has its own focus mark: a stroke of highlighter under the words. */
 .hand-input:focus-visible {
   outline: none;
 }
@@ -157,10 +164,6 @@ a {
   text-wrap: balance;
 }
 
-.hand {
-  font-family: var(--font-hand);
-}
-
 .num {
   font-variant-numeric: tabular-nums;
 }
@@ -178,11 +181,10 @@ a {
   pointer-events: none;
 }
 
+/* The only gradient of the app: the sky is a little lighter near the ground. */
 .scene-sky {
   z-index: 0;
-  background:
-    radial-gradient(70% 42% at 82% 84%, rgba(240, 194, 75, 0.13), rgba(240, 194, 75, 0) 70%),
-    linear-gradient(180deg, var(--night-top) 0%, #0a1536 28%, #10204f 58%, #1c2e6d 84%, var(--night-low) 100%);
+  background: linear-gradient(var(--sky-top), var(--sky-low));
 }
 
 .scene-canvas {
@@ -200,94 +202,30 @@ a {
 
 .scene-star {
   position: absolute;
-  top: max(3vh, 18px);
-  right: max(5vw, calc(50% - 310px));
-  width: 120px;
-  height: 154px;
+  /* Below the top bar, so it never touches the sound control. */
+  top: max(7vh, 58px);
+  right: max(6vw, calc(50% - 262px));
+  width: 104px;
+  height: 133px;
   transform: translate(calc(var(--px, 0) * -8px), calc(var(--sy, 0) * -0.06px + var(--py, 0) * -6px));
   transition: transform 0.5s var(--ease);
 }
 
 .scene-star svg {
-  position: relative;
   display: block;
+  fill: var(--gold);
   transform-origin: 50% 42%;
   animation: star-breathe 5.5s ease-in-out infinite;
-  transition:
-    scale var(--slow) var(--ease-scene),
-    opacity var(--slow) var(--ease-scene);
+  transition: scale var(--slow) var(--ease-scene);
 }
 
+/* A sheet of paper is on screen: the star steps back. */
 .scene[data-dim="true"] .scene-star svg {
-  scale: 0.84;
+  scale: 0.78;
 }
 
-.rays,
-.halo {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  border-radius: 50%;
-}
-
-.rays {
-  width: 620px;
-  height: 620px;
-  margin: -310px 0 0 -310px;
-  -webkit-mask: radial-gradient(circle, #000 4%, rgba(0, 0, 0, 0.45) 26%, transparent 60%);
-  mask: radial-gradient(circle, #000 4%, rgba(0, 0, 0, 0.45) 26%, transparent 60%);
-  transition: opacity var(--slow) var(--ease-scene);
-}
-
-.rays-a {
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(240, 194, 75, 0) 0deg 9deg,
-    rgba(240, 194, 75, 0.16) 12deg 14deg,
-    rgba(240, 194, 75, 0) 17deg 30deg
-  );
-  animation: spin 110s linear infinite;
-}
-
-.rays-b {
-  background: repeating-conic-gradient(
-    from 8deg,
-    rgba(255, 255, 255, 0) 0deg 17deg,
-    rgba(255, 255, 255, 0.09) 19deg 20deg,
-    rgba(255, 255, 255, 0) 22deg 45deg
-  );
-  animation: spin 170s linear infinite reverse;
-}
-
-.scene[data-dim="true"] .rays {
-  opacity: 0.55;
-}
-
-.halo {
-  width: 300px;
-  height: 300px;
-  margin: -150px 0 0 -150px;
-  background: radial-gradient(
-    circle,
-    rgba(240, 194, 75, 0.36) 0%,
-    rgba(240, 194, 75, 0.12) 34%,
-    rgba(240, 194, 75, 0) 68%
-  );
-}
-
-.scene[data-flare="true"] .halo {
-  animation: flare 1.6s var(--ease) 1;
-}
-
-.scene[data-flare="true"] .rays {
-  animation-duration: 6s;
-  opacity: 1;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+.scene[data-flare="true"] .scene-star svg {
+  animation: star-flare 1.6s var(--ease) 1;
 }
 
 @keyframes star-breathe {
@@ -296,19 +234,19 @@ a {
     transform: scale(1);
   }
   50% {
-    transform: scale(1.07);
+    transform: scale(1.06);
   }
 }
 
-@keyframes flare {
+@keyframes star-flare {
   0% {
-    transform: scale(1);
+    transform: scale(1) rotate(0deg);
   }
-  30% {
-    transform: scale(2.8);
+  35% {
+    transform: scale(1.5) rotate(45deg);
   }
   100% {
-    transform: scale(1);
+    transform: scale(1) rotate(90deg);
   }
 }
 
@@ -317,97 +255,36 @@ a {
   left: -4%;
   bottom: 0;
   width: 108%;
+  display: block;
 }
 
 .dune-far {
-  height: max(27vh, 170px);
-  transform: translate(calc(var(--px, 0) * -6px), calc(var(--sy, 0) * 0.05px));
-}
-
-.dune-mid {
-  height: max(17vh, 110px);
-  transform: translate(calc(var(--px, 0) * -12px), calc(var(--sy, 0) * 0.02px));
-}
-
-.village {
-  position: absolute;
-  right: max(7%, calc(50% - 330px));
-  bottom: calc(max(27vh, 170px) * 0.61);
-  transform: translate(calc(var(--px, 0) * -6px), calc(var(--sy, 0) * 0.05px));
-}
-
-.windows rect {
-  opacity: 0.55;
-  animation: window-flicker 5s ease-in-out infinite;
-  transition: opacity var(--slow) var(--ease);
-}
-
-.windows rect:nth-child(2n) {
-  animation-delay: 1.8s;
-}
-
-.windows rect:nth-child(3n) {
-  animation-delay: 3.1s;
-}
-
-.scene[data-arrived="true"] .windows rect {
-  opacity: 1;
-  animation: none;
-}
-
-@keyframes window-flicker {
-  0%,
-  100% {
-    opacity: 0.4;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-.scene-front {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 3;
-  height: 130px;
-  pointer-events: none;
-  transition:
-    opacity var(--calm) var(--ease),
-    transform var(--calm) var(--ease);
-}
-
-/* The page fades into the night before it reaches the caravan. */
-.scene-front::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 170px;
-  background: linear-gradient(rgba(7, 13, 36, 0) 0%, rgba(7, 13, 36, 0.92) 46%, rgba(7, 13, 36, 0.96) 100%);
-}
-
-/* While someone types, the near dune steps away so it never covers the line. */
-body:has(input:focus) .scene-front {
-  opacity: 0;
-  transform: translateY(40px);
+  height: max(22vh, 150px);
+  fill: var(--ground-far);
+  transform: translateX(calc(var(--px, 0) * -6px));
 }
 
 .dune-near {
-  height: 86px;
-  transform: translateX(calc(var(--px, 0) * -18px));
+  height: 84px;
+  fill: var(--ground);
+  transform: translateX(calc(var(--px, 0) * -14px));
 }
 
+/* The three kings walk on the near ground. --progress goes from 0 to 1. */
 .caravan {
   position: absolute;
   left: 0;
-  bottom: 54px;
+  bottom: 70px;
   width: 100%;
-  /* --progress goes from 0 to 1. The caravan is 126px wide. */
   transform: translateX(calc(var(--progress) * (100% - 190px) + 18px));
-  transition: transform 2.4s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 2.4s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity var(--calm) var(--ease);
+}
+
+/* A sheet of paper is on screen: the kings wait out of sight, so the sheet never cuts them. */
+.scene[data-dim="true"] .caravan {
+  opacity: 0;
 }
 
 .caravan svg {
@@ -467,10 +344,10 @@ body:has(input:focus) .scene-front {
 .stage {
   position: relative;
   z-index: 2;
-  max-width: 580px;
+  max-width: 560px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: 14px 18px 190px;
+  padding: 14px 18px 150px;
   display: flex;
   flex-direction: column;
 }
@@ -498,7 +375,6 @@ body:has(input:focus) .scene-front {
   height: 44px;
   margin-right: -10px;
   color: var(--on-night-soft);
-  opacity: 0.8;
 }
 
 /* Words on the night */
@@ -528,7 +404,7 @@ body:has(input:focus) .scene-front {
 
 .greeting {
   margin: 26px 6px 26px;
-  max-width: calc(100% - 130px);
+  max-width: calc(100% - 120px);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -557,23 +433,23 @@ body:has(input:focus) .scene-front {
   max-width: 22em;
 }
 
-/* A link written by hand, with a pen stroke under it. */
+/* A link written by hand: plain words with one line under them. */
 .penlink {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   min-height: 44px;
   font-family: var(--font-hand);
   font-size: 20px;
   line-height: 1.2;
-  text-decoration: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' preserveAspectRatio='none'%3E%3Cpath d='M2 5c20-4 38 3 58-1s38-2 58 1' fill='none' stroke='%23f0c24b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
-    0 calc(50% + 15px) / 100% 8px no-repeat;
-  transition: transform var(--quick) var(--ease);
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  transition: opacity var(--quick) var(--ease);
 }
 
 .penlink:active {
-  transform: scale(0.96);
+  opacity: 0.6;
 }
 
 .penlink:disabled {
@@ -584,47 +460,36 @@ body:has(input:focus) .scene-front {
 .paper .penlink,
 .note .penlink {
   color: var(--ink);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' preserveAspectRatio='none'%3E%3Cpath d='M2 5c20-4 38 3 58-1s38-2 58 1' fill='none' stroke='%2323201c' stroke-opacity='.55' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  text-decoration-color: rgba(35, 32, 28, 0.45);
+  text-decoration-thickness: 1.5px;
 }
 
 .paper .penlink[data-tone="danger"],
 .note .penlink[data-tone="danger"] {
-  color: var(--brick);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='8' preserveAspectRatio='none'%3E%3Cpath d='M2 5c20-4 38 3 58-1s38-2 58 1' fill='none' stroke='%23b03a0e' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  color: var(--lacre);
+  text-decoration-color: currentColor;
 }
 
-/* The folded letter that starts the journey */
+/* The card that starts the journey */
 
 .blank-letter {
-  position: relative;
-  width: 232px;
-  min-height: 132px;
+  width: min(100%, 320px);
   margin-top: var(--s3);
-  padding: 22px 22px 18px;
+  padding: 18px 18px 18px 22px;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--s3);
+  gap: var(--s4);
   text-align: left;
   color: var(--ink);
-  border-radius: 4px;
-  background:
-    repeating-linear-gradient(transparent 0 27px, var(--rule-line) 27px 28px) 0 16px,
-    var(--paper);
-  box-shadow:
-    0 24px 44px -14px rgba(0, 0, 0, 0.6),
-    0 6px 14px rgba(0, 0, 0, 0.28);
-}
-
-.blank-letter span {
   font-family: var(--font-hand);
   font-size: 24px;
-  line-height: 28px;
-}
-
-.blank-letter svg {
-  align-self: flex-end;
-  color: var(--lacre);
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  --ring: var(--lacre);
 }
 
 /* ---------- Paper ---------- */
@@ -632,36 +497,37 @@ body:has(input:focus) .scene-front {
 .paper,
 .note {
   color-scheme: light;
+  --ring: var(--lacre);
 }
 
 .paper {
   position: relative;
   color: var(--ink);
   padding: calc(var(--rule) - 10px) 20px var(--rule) 58px;
-  border-radius: 5px;
+  border-radius: 4px;
   background-color: var(--paper);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
-    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--rule-line) calc(var(--rule) - 1px) var(--rule));
-  background-position:
-    0 0,
-    0 calc(var(--rule) - 10px);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
-    inset 0 -30px 40px -30px rgba(120, 90, 30, 0.16),
-    0 34px 60px -22px rgba(0, 0, 0, 0.7),
-    0 8px 18px rgba(0, 0, 0, 0.28);
+  background-image: repeating-linear-gradient(
+    transparent 0 calc(var(--rule) - 1px),
+    var(--rule-line) calc(var(--rule) - 1px) var(--rule)
+  );
+  background-position: 0 calc(var(--rule) - 10px);
+  box-shadow: var(--lift);
 }
 
-/* The red margin line of a school notebook. Stars go to its left. */
+/* The margin line of a notebook. Stars and tick boxes go to its left. */
 .paper::before {
   content: "";
   position: absolute;
   left: 46px;
   top: 0;
   bottom: 0;
-  width: 1.5px;
+  width: 1px;
   background: var(--margin-line);
+}
+
+.paper + .paper,
+.paper-gap {
+  margin-top: 26px;
 }
 
 .paper-title {
@@ -693,27 +559,18 @@ body:has(input:focus) .scene-front {
   overflow-wrap: anywhere;
 }
 
-.pencil[data-tone="action"] {
-  color: var(--lacre);
-  font-weight: 400;
-}
-
-.pencil[data-tone="amber"] {
-  color: var(--amber);
-  font-weight: 400;
-}
-
+/* Something needs the person: one red for every case. */
+.pencil[data-tone="action"],
+.pencil[data-tone="amber"],
 .pencil[data-tone="brick"] {
-  color: var(--brick);
-  font-weight: 400;
+  color: var(--lacre);
 }
 
 .pencil[data-tone="pine"] {
   color: var(--pine);
-  font-weight: 400;
 }
 
-/* One wish: a line of the letter, and a pencil note under it. */
+/* One wish: a line of the letter, and a note under it only if it needs something. */
 
 .line {
   position: relative;
@@ -743,22 +600,15 @@ body:has(input:focus) .scene-front {
 
 .sticker {
   position: absolute;
-  left: -50px;
-  top: 5px;
+  left: -48px;
+  top: 6px;
   display: block;
   pointer-events: none;
 }
 
-.wish-star[data-on="true"] {
-  fill: var(--gold);
-  stroke: #b98a12;
-  filter: drop-shadow(0 1px 1px rgba(120, 80, 0, 0.35));
-}
-
-.wish-star[data-on="false"] {
-  fill: none;
-  stroke: rgba(108, 99, 89, 0.5);
-  stroke-dasharray: 2.5 2.5;
+.wish-star {
+  display: block;
+  fill: var(--star);
 }
 
 /* Writing straight onto the paper */
@@ -776,7 +626,6 @@ body:has(input:focus) .scene-front {
   font-size: 22px;
   line-height: var(--rule);
   caret-color: var(--lacre);
-  /* The focus mark is a stroke of highlighter on the line. */
   transition: box-shadow var(--calm) var(--ease);
 }
 
@@ -784,8 +633,9 @@ body:has(input:focus) .scene-front {
   color: rgba(35, 32, 28, 0.36);
 }
 
+/* The line under the words turns to ink while the person writes. */
 .hand-input:focus {
-  box-shadow: inset 0 -12px 0 -1px rgba(240, 194, 75, 0.4);
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 
 .hand-input:disabled {
@@ -803,7 +653,6 @@ body:has(input:focus) .scene-front {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  overflow: hidden;
 }
 
 .composer-price .hand-input {
@@ -815,65 +664,9 @@ body:has(input:focus) .scene-front {
   color: var(--pencil);
 }
 
-.ink-dot {
-  flex: none;
-  display: grid;
-  place-items: center;
+.composer .dot {
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--paper);
-  transition:
-    transform var(--quick) var(--pop),
-    opacity var(--quick) var(--ease);
-}
-
-.ink-dot:active:not(:disabled) {
-  transform: scale(0.88);
-}
-
-.ink-dot:disabled {
-  opacity: 0.22;
-  cursor: default;
-}
-
-/* The one line that adds a wish. Its plus sits in the margin, where the stars go. */
-.add-line {
-  position: relative;
-  width: 100%;
-  display: block;
-  margin-top: var(--rule);
-  text-align: left;
-  border-radius: 3px;
-  transition: background-color var(--quick) var(--ease);
-}
-
-.add-line:active {
-  background-color: rgba(240, 194, 75, 0.22);
-}
-
-.add-line .written {
-  display: block;
-  font-weight: 700;
-}
-
-.add-line .ink-dot {
-  position: absolute;
-  left: -52px;
-  top: 1px;
-}
-
-.paper ol:empty + .add-line {
-  margin-top: 0;
-}
-
-.paper-corner {
-  position: absolute;
-  top: 12px;
-  right: 16px;
-  display: flex;
-  gap: 2px;
 }
 
 .signature {
@@ -888,20 +681,43 @@ body:has(input:focus) .scene-front {
   font-size: 26px;
 }
 
-/* ---------- The next thing to touch: a slow gold ring, one at a time ---------- */
+/* ---------- Actions ---------- */
 
-.pulse,
+/* The red dot: the one shape that means "touch here to go on". */
+.dot {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--lacre);
+  color: #ffffff;
+  transition:
+    transform var(--quick) var(--pop),
+    opacity var(--quick) var(--ease);
+}
+
+button:active > .dot,
+button.dot:active:not(:disabled) {
+  transform: scale(0.88);
+}
+
+button.dot:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* The next thing to touch gets a slow ring. Only one thing at a time. */
+[data-hot="true"] > .dot::after,
 .mini-seal[data-hot="true"]::after,
-.send-trigger[data-hot="true"]::after {
+.pulse {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 56px;
-  height: 56px;
-  margin: -28px 0 0 -28px;
+  inset: -7px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--gold);
+  box-shadow: 0 0 0 2px var(--ring);
   opacity: 0;
   pointer-events: none;
   animation: pulse 2.6s var(--ease) infinite;
@@ -909,116 +725,92 @@ body:has(input:focus) .scene-front {
 
 .pulse {
   z-index: 5;
-  width: 78px;
-  height: 78px;
-  margin: -39px 0 0 -39px;
-}
-
-.blank-letter .pulse {
-  width: 52px;
-  height: 52px;
-  margin: 0;
-}
-
-.add-line[data-hot="true"] .ink-dot::after {
-  content: "";
-  position: absolute;
-  inset: -7px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--lacre);
-  opacity: 0;
-  pointer-events: none;
-  animation: pulse 2.6s var(--ease) infinite;
-}
-
-.send-trigger[data-hot="true"]::after {
-  top: 68%;
-  width: 150px;
-  height: 150px;
-  margin: -75px 0 0 -75px;
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
 }
 
 @keyframes pulse {
   0% {
     opacity: 0;
-    transform: scale(0.72);
+    transform: scale(0.86);
   }
-  22% {
-    opacity: 0.9;
+  25% {
+    opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: scale(1.5);
+    transform: scale(1.22);
   }
 }
 
-/* ---------- The open envelope: press and hold it to send the letter ---------- */
-
-.fades {
-  opacity: calc(1 - var(--sending, 0));
+/* The one line that adds a wish. Its dot sits in the margin, where the stars go. */
+.add-line {
+  position: relative;
+  width: 100%;
+  display: block;
+  margin-top: var(--rule);
+  text-align: left;
 }
 
-.send {
-  display: flex;
-  flex-direction: column;
+.add-line .written {
+  display: block;
+  font-weight: 700;
+}
+
+.add-line .dot {
+  position: absolute;
+  left: -52px;
+  top: 1px;
+  width: 36px;
+  height: 36px;
+}
+
+.paper ol:empty + .add-line {
+  margin-top: 0;
+}
+
+/* A dot with words next to it: the way to answer a question. */
+.seal-small {
+  display: inline-flex;
   align-items: center;
   gap: var(--s3);
-  margin-top: 34px;
-  text-align: center;
+  min-height: 56px;
+  font-family: var(--font-hand);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
 }
 
-.send-trigger {
-  position: relative;
-  width: 160px;
-  height: 162px;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  touch-action: none;
-  transition: opacity var(--quick) var(--ease);
-}
-
-.send-trigger:disabled {
+.seal-small:disabled {
+  opacity: 0.45;
   cursor: default;
-  opacity: 0.42;
 }
 
-.send-envelope {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 236px;
-  height: 156px;
-  margin-left: -118px;
-  transform: scale(0.62);
-  transform-origin: 50% 100%;
-  pointer-events: none;
+.on-night.seal-small {
+  color: var(--on-night);
 }
 
-.send-trigger[data-hot="true"] .send-envelope {
-  animation: envelope-invite 3.2s ease-in-out infinite;
+/* The wax seal with the crown: for the big moments. */
+.wax,
+.seal,
+.mini-seal {
+  display: grid;
+  place-items: center;
+  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
+  background: var(--lacre);
+  box-shadow: inset 0 0 0 5px rgba(255, 255, 255, 0.14);
+  color: #f8d3d9;
 }
-
-@keyframes envelope-invite {
-  0%,
-  100% {
-    transform: scale(0.62) translateY(0);
-  }
-  50% {
-    transform: scale(0.65) translateY(-6px);
-  }
-}
-
-/* ---------- The wax seal: the one way to make something happen ---------- */
 
 .seal-zone {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--s2);
-  margin-top: -42px;
-  position: relative;
-  z-index: 1;
   text-align: center;
 }
 
@@ -1053,20 +845,11 @@ body:has(input:focus) .scene-front {
 }
 
 .wax {
-  display: grid;
-  place-items: center;
   width: 84px;
   height: 84px;
-  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
-  background: radial-gradient(circle at 34% 28%, #e2374f 0%, var(--lacre) 46%, var(--lacre-deep) 100%);
-  box-shadow:
-    inset 0 0 0 6px rgba(255, 255, 255, 0.12),
-    inset 0 -4px 8px rgba(0, 0, 0, 0.3),
-    0 6px 14px rgba(0, 0, 0, 0.4);
-  color: #f8cbd3;
   transition:
     transform var(--calm) var(--pop),
-    opacity var(--calm) var(--ease);
+    background-color var(--calm) var(--ease);
 }
 
 .seal-hold[data-ready="true"] .wax {
@@ -1079,9 +862,8 @@ body:has(input:focus) .scene-front {
 }
 
 .seal-hold:disabled .wax {
-  background: none;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4);
-  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
   color: rgba(255, 255, 255, 0.5);
 }
 
@@ -1118,134 +900,93 @@ body:has(input:focus) .scene-front {
   }
 }
 
-/* A small seal for the smaller decisions */
+/* ---------- A choice of one: a short list with a box to tick ---------- */
 
-.seal-small {
-  display: inline-flex;
+.choices {
+  display: grid;
+}
+
+.choice {
+  width: 100%;
+  min-height: 46px;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s3);
-  min-height: 56px;
+  column-gap: var(--s3);
+  text-align: left;
   font-family: var(--font-hand);
   font-size: 22px;
+  line-height: 1.2;
   color: var(--ink);
+  border-radius: 3px;
+  transition: background-color var(--quick) var(--ease);
 }
 
-.seal-small .wax {
-  width: 52px;
-  height: 52px;
+.choice:active {
+  background-color: rgba(240, 194, 75, 0.22);
 }
 
-.seal-small:active .wax {
-  transform: scale(0.88);
+.choice small {
+  font-size: 16px;
+  color: var(--lacre);
 }
 
-.seal-small:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.on-night.seal-small {
-  color: var(--on-night);
-}
-
-/* ---------- Postage stamps: a choice of one ---------- */
-
-.stamps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 8px;
-  padding: 6px 0;
-}
-
-.stamp {
-  position: relative;
-  display: block;
-  --hole: 4px;
-  padding: calc(var(--hole) + 3px);
-  background: #fffaf0;
-  -webkit-mask:
-    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--hole)) calc(100% - 2 * var(--hole)) no-repeat,
-    radial-gradient(var(--hole) at var(--hole) var(--hole), transparent 96%, #000) calc(-1 * var(--hole))
-      calc(-1 * var(--hole)) / calc(2 * var(--hole)) calc(2 * var(--hole));
-  mask:
-    linear-gradient(#000 0 0) center / calc(100% - 2 * var(--hole)) calc(100% - 2 * var(--hole)) no-repeat,
-    radial-gradient(var(--hole) at var(--hole) var(--hole), transparent 96%, #000) calc(-1 * var(--hole))
-      calc(-1 * var(--hole)) / calc(2 * var(--hole)) calc(2 * var(--hole));
-  transition: transform var(--calm) var(--pop);
-}
-
-.stamp input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.stamp-face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 88px;
-  height: 64px;
-  background: #e8dcc0;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 15px;
-  line-height: 1.1;
-  text-align: center;
-  transition:
-    background-color var(--calm) var(--ease),
-    color var(--calm) var(--ease);
-}
-
-.stamp-face small {
-  font-family: var(--font-hand);
-  font-size: 13px;
-  color: var(--brick);
-}
-
-.stamp:has(input:checked) {
-  transform: rotate(-4deg) scale(1.06);
-}
-
-.stamp:has(input:checked) .stamp-face {
-  background: var(--night);
-  color: var(--gold);
-}
-
-.stamp:has(input:checked) .stamp-face small {
-  color: #ffb59c;
-}
-
-.stamp:has(input:focus-visible) {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.stamp[data-late="true"]:not(:has(input:checked)) .stamp-face {
+.choice[data-late="true"] {
   color: var(--pencil);
 }
 
-/* ---------- A note pinned over the scene ---------- */
+.choice[data-on="true"] {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* A hand-drawn box and its tick */
+
+.tick path,
+.check-line svg path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tick .box,
+.check-line .box {
+  stroke: rgba(35, 32, 28, 0.55);
+  stroke-width: 1.6;
+}
+
+.tick .mark,
+.check-line .mark {
+  stroke: var(--pine);
+  stroke-width: 3;
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  transition: stroke-dashoffset var(--calm) var(--ease);
+}
+
+.choice[data-on="true"] .mark,
+.errand[data-bought="true"] .mark,
+.check-line input:checked + svg .mark {
+  stroke-dashoffset: 0;
+}
+
+/* ---------- The note: one question, near the top so the keyboard never covers it ---------- */
 
 .note-backdrop {
   position: fixed;
   inset: 0;
   z-index: 10;
-  background: rgba(5, 10, 31, 0.72);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  background: rgba(7, 13, 38, 0.82);
 }
 
 .note-wrap {
   position: fixed;
   inset: 0;
   z-index: 11;
-  display: grid;
-  place-items: center;
-  padding: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: max(56px, 9vh) 18px 18px;
   overflow-y: auto;
   pointer-events: none;
 }
@@ -1255,49 +996,34 @@ body:has(input:focus) .scene-front {
   position: relative;
   width: 100%;
   max-width: 400px;
-  padding: 34px 22px 18px;
+  padding: 10px 22px 18px;
   color: var(--ink);
   border-radius: 4px;
-  background:
-    repeating-linear-gradient(transparent 0 calc(var(--rule) - 1px), var(--rule-line) calc(var(--rule) - 1px) var(--rule))
-      0 34px,
-    var(--paper);
-  box-shadow:
-    0 40px 70px -20px rgba(0, 0, 0, 0.75),
-    0 10px 22px rgba(0, 0, 0, 0.3);
+  background: var(--paper);
+  box-shadow: var(--lift);
 }
 
-/* A strip of tape holds the note. */
-.note::before {
-  content: "";
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  width: 96px;
-  height: 26px;
-  margin-left: -48px;
-  background: rgba(240, 194, 75, 0.62);
-  transform: rotate(-2.5deg);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+.note-top {
+  display: flex;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: 0 -14px;
+  color: var(--pencil);
 }
 
-.note-close {
-  position: absolute;
-  top: 2px;
-  right: 2px;
+.note-top button {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  color: var(--pencil);
 }
 
 .note h2 {
   font-family: var(--font-hand);
   font-weight: 700;
-  font-size: 24px;
-  line-height: var(--rule);
-  padding-right: 34px;
+  font-size: 26px;
+  line-height: 1.25;
+  margin-bottom: var(--s1);
   overflow-wrap: anywhere;
 }
 
@@ -1310,12 +1036,33 @@ body:has(input:focus) .scene-front {
   color: var(--pencil);
 }
 
+/* On a note there are no ruled lines, so the answer has its own line. */
+.note .hand-input {
+  height: 48px;
+  font-size: 24px;
+  box-shadow: inset 0 -2px 0 rgba(35, 32, 28, 0.2);
+}
+
+.note .hand-input:focus {
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.note .pencil {
+  line-height: 1.35;
+  min-height: 0;
+  padding: 6px 0;
+}
+
+.note .pencil[role="status"] {
+  min-height: 36px;
+}
+
 .note-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
-  margin-top: var(--s2);
+  margin-top: var(--s1);
 }
 
 .field-row {
@@ -1325,7 +1072,57 @@ body:has(input:focus) .scene-front {
   align-items: center;
 }
 
-/* ---------- Ceremonies: the envelope ---------- */
+/* ---------- The envelope ---------- */
+
+.fades {
+  opacity: calc(1 - var(--sending, 0));
+}
+
+.send {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: 34px;
+  text-align: center;
+}
+
+.send-trigger {
+  position: relative;
+  width: 160px;
+  height: 162px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.send-envelope {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 236px;
+  height: 156px;
+  margin-left: -118px;
+  transform: scale(0.62);
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+/* The envelope rises and falls a little: it asks to be held. */
+.send-trigger[data-hot="true"] .send-envelope {
+  animation: envelope-invite 3.2s ease-in-out infinite;
+}
+
+@keyframes envelope-invite {
+  0%,
+  100% {
+    transform: scale(0.62) translateY(0);
+  }
+  50% {
+    transform: scale(0.62) translateY(-8px);
+  }
+}
 
 .ritual {
   position: fixed;
@@ -1352,17 +1149,16 @@ body:has(input:focus) .scene-front {
   position: absolute;
   inset: 0;
   z-index: 0;
-  border-radius: 10px;
-  background: #d6c39c;
-  box-shadow: 0 26px 50px -10px rgba(0, 0, 0, 0.6);
+  border-radius: 8px;
+  background: var(--env-inside);
 }
 
 .envelope-front {
   position: absolute;
   inset: 0;
   z-index: 3;
-  border-radius: 10px;
-  background: linear-gradient(160deg, #f6ecd6, #ecdfc3);
+  border-radius: 8px;
+  background: var(--env-pocket);
   clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
 }
 
@@ -1370,7 +1166,8 @@ body:has(input:focus) .scene-front {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #e9dbbd, #dfcfab);
+  border-radius: 0 0 8px 8px;
+  background: var(--env-fold);
   clip-path: polygon(0 100%, 50% 44%, 100% 100%);
 }
 
@@ -1381,8 +1178,8 @@ body:has(input:focus) .scene-front {
   z-index: 1;
   width: 100%;
   height: 60%;
-  border-radius: 10px 10px 0 0;
-  background: linear-gradient(180deg, #e6d6b6, #d9c79f);
+  border-radius: 8px 8px 0 0;
+  background: var(--env-flap);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transform-origin: 50% 0;
   backface-visibility: visible;
@@ -1398,7 +1195,7 @@ body:has(input:focus) .scene-front {
   right: 18px;
   top: 14px;
   height: 128px;
-  border-radius: 4px;
+  border-radius: 3px;
   background:
     repeating-linear-gradient(transparent 0 17px, var(--rule-line) 17px 18px) 0 20px / 100% 100% no-repeat,
     var(--paper);
@@ -1412,15 +1209,6 @@ body:has(input:focus) .scene-front {
   width: 60px;
   height: 60px;
   margin: -30px 0 0 -30px;
-  display: grid;
-  place-items: center;
-  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
-  background: radial-gradient(circle at 34% 28%, #e2374f 0%, var(--lacre) 46%, var(--lacre-deep) 100%);
-  box-shadow:
-    inset 0 0 0 5px rgba(255, 255, 255, 0.12),
-    inset 0 -3px 6px rgba(0, 0, 0, 0.28),
-    0 3px 6px rgba(0, 0, 0, 0.35);
-  color: #f8cbd3;
 }
 
 .seal-button {
@@ -1467,16 +1255,9 @@ body:has(input:focus) .scene-front {
 
 .mini-seal {
   position: relative;
-  display: grid;
-  place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 47% 53% 51% 49% / 52% 47% 53% 48%;
-  background: radial-gradient(circle at 34% 28%, #e2374f 0%, var(--lacre) 46%, var(--lacre-deep) 100%);
-  box-shadow:
-    inset 0 0 0 3px rgba(255, 255, 255, 0.12),
-    0 2px 5px rgba(0, 0, 0, 0.3);
-  color: #f8cbd3;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.14);
 }
 
 .errand {
@@ -1495,11 +1276,17 @@ body:has(input:focus) .scene-front {
   transition: color var(--calm) var(--ease);
 }
 
-.errand[data-bought="true"] .errand-main .written {
-  color: var(--pencil);
+.errand-main .written:first-of-type {
+  overflow-wrap: anywhere;
 }
 
-.tick {
+.errand[data-bought="true"] .errand-main .written {
+  color: var(--pencil);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.errand .tick {
   position: absolute;
   left: -49px;
   top: 6px;
@@ -1508,63 +1295,39 @@ body:has(input:focus) .scene-front {
   pointer-events: none;
 }
 
-.tick path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* Where to buy it, and until when. */
+.errand-where {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  white-space: nowrap;
 }
 
-.tick .box {
-  stroke: rgba(35, 32, 28, 0.6);
-  stroke-width: 1.6;
-}
-
-.tick .mark {
-  stroke: var(--pine);
-  stroke-width: 3;
-  stroke-dasharray: 30;
-  stroke-dashoffset: 30;
-  transition: stroke-dashoffset var(--calm) var(--ease);
-}
-
-.errand[data-bought="true"] .tick .mark {
-  stroke-dashoffset: 0;
-}
-
-/* The shop, inside the sentence that says when to buy. */
 .shop-link {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 0 2px;
+  min-width: 0;
   color: var(--ink);
-  font-weight: 700;
   text-decoration: underline;
+  text-decoration-color: rgba(35, 32, 28, 0.45);
   text-decoration-thickness: 1.5px;
-  text-underline-offset: 4px;
+  text-underline-offset: 5px;
 }
 
-/* The rubber stamp that marks a gift as bought */
-.rubber {
-  position: absolute;
-  right: 0;
-  top: calc(var(--rule) + 2px);
-  padding: 1px 10px;
-  border: 2.5px solid var(--pine);
-  border-radius: 6px;
-  color: var(--pine);
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 0.04em;
-  transform: rotate(-7deg);
-  opacity: 0.88;
-  pointer-events: none;
+.shop-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shop-link svg {
+  flex: none;
 }
 
 .ledger-bar {
-  height: 5px;
-  margin: 16px 0 17px;
-  border-radius: 99px;
+  height: 4px;
+  margin: 17px 0;
+  border-radius: 2px;
   background: rgba(35, 32, 28, 0.12);
   overflow: hidden;
 }
@@ -1572,8 +1335,7 @@ body:has(input:focus) .scene-front {
 .ledger-bar i {
   display: block;
   height: 100%;
-  border-radius: 99px;
-  background: var(--ink);
+  background: var(--pine);
   transition: width var(--slow) var(--ease);
 }
 
@@ -1598,10 +1360,11 @@ body:has(input:focus) .scene-front {
 }
 
 .ledger-actions .penlink,
-.inline-links .penlink {
+.inline-links .penlink,
+.ledger-edit .penlink {
   min-height: var(--rule);
   font-size: 18px;
-  background-position: 0 calc(50% + 13px);
+  text-underline-offset: 5px;
 }
 
 .inline-links {
@@ -1639,49 +1402,9 @@ body:has(input:focus) .scene-front {
   flex: none;
 }
 
-.check-line svg path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.check-line .box {
-  stroke: rgba(35, 32, 28, 0.6);
-  stroke-width: 1.6;
-}
-
-.check-line .mark {
-  stroke: var(--ink);
-  stroke-width: 3;
-  stroke-dasharray: 30;
-  stroke-dashoffset: 30;
-  transition: stroke-dashoffset var(--calm) var(--ease);
-}
-
-.check-line input:checked + svg .mark {
-  stroke-dashoffset: 0;
-}
-
 .check-line input:focus-visible + svg {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
-}
-
-.paper + .paper,
-.paper-gap {
-  margin-top: 26px;
-}
-
-.field-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--s3);
-  align-items: center;
-}
-
-.field-line .hand-input {
-  width: 150px;
-  text-align: right;
 }
 
 .chalk-input {
@@ -1705,7 +1428,7 @@ body:has(input:focus) .scene-front {
 }
 
 .chalk-input:focus {
-  box-shadow: inset 0 -3px 0 var(--gold);
+  box-shadow: inset 0 -2px 0 var(--gold);
 }
 
 .crowns-busy path {

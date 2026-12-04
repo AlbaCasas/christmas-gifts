@@ -8,7 +8,7 @@
  *                   waiting                 (children, and adults with no errands)
  *
  * The scene never leaves the screen. The caravan walks as the person
- * advances, and reaches the village when everything is done.
+ * advances, and reaches the end of the road when everything is done.
  */
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
@@ -259,7 +259,7 @@ export function Journey({ data }: { data: JourneyData }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Scene progress={progress} flare={flare} arrived={allBought || data.daysLeft === 0} dim={onPaper} />
+      <Scene progress={progress} flare={flare} dim={onPaper} />
 
       <Stage>
         <TopBar />
@@ -271,22 +271,22 @@ export function Journey({ data }: { data: JourneyData }) {
               <motion.button
                 type="button"
                 className="blank-letter"
-                aria-label="Escribir mi carta a los Reyes"
+                data-hot="true"
                 onClick={() => {
                   buzz(10);
                   sound.tick();
                   setStarted(true);
                   // The first question comes by itself: the person asked to write.
-                  setTimeout(() => setFlowOpen(true), 1300);
+                  setTimeout(() => setFlowOpen(true), 1100);
                 }}
-                initial={{ rotate: -5 }}
-                animate={{ rotate: [-5, -3.5, -5], y: [0, -6, 0] }}
+                animate={{ y: [0, -6, 0] }}
                 transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                whileTap={{ scale: 0.96 }}
+                whileTap={{ scale: 0.97 }}
               >
-                <span>Escribe aquí tu carta a los Reyes</span>
-                <Quill size={30} />
-                <span className="pulse" style={{ right: 3, bottom: 1, left: "auto", top: "auto" }} />
+                Escribe tu carta a los Reyes
+                <span className="dot" aria-hidden="true">
+                  <Quill size={24} />
+                </span>
               </motion.button>
             </motion.section>
           )}

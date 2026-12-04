@@ -9,15 +9,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { addPerson, removePerson, runDraw, saveRules, setBudget, undoDraw } from "@/app/actions";
 import { burst, buzz, sound } from "@/lib/fx";
-import { count, euros, listNames } from "@/lib/format";
+import { count, euros, listNames, longDay } from "@/lib/format";
 import type { AdminData, AdminPerson } from "@/lib/view";
 import { SealHold, SealSmall, TickBox } from "../Controls";
 import { ArrowRight, Check, Crowns, Plus, WishStar } from "../icons";
 
-const paperIn = (delay: number, tilt: number) => ({
-  initial: { y: 70, opacity: 0, rotate: tilt * 5 },
-  animate: { y: 0, opacity: 1, rotate: tilt },
-  transition: { type: "spring" as const, stiffness: 120, damping: 17, delay },
+const paperIn = (delay: number) => ({
+  initial: { y: 50, opacity: 0 },
+  animate: { y: 0, opacity: 1 },
+  transition: { type: "spring" as const, stiffness: 130, damping: 19, delay },
 });
 
 // ---------- Family ----------
@@ -62,7 +62,7 @@ export function Family({ people, drawn }: { people: AdminPerson[]; drawn: boolea
   }
 
   return (
-    <motion.article className="paper" {...paperIn(0.1, -0.5)}>
+    <motion.article className="paper" {...paperIn(0.1)}>
       <h2 className="paper-title">Familia</h2>
       <ul>
         <AnimatePresence initial={false}>
@@ -78,9 +78,11 @@ export function Family({ people, drawn }: { people: AdminPerson[]; drawn: boolea
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ duration: 0.3 }}
               >
-                <span className="sticker" aria-hidden="true">
-                  <WishStar on={person.letter === "sent"} size={28} />
-                </span>
+                {person.letter === "sent" && (
+                  <span className="sticker" aria-hidden="true">
+                    <WishStar size={26} />
+                  </span>
+                )}
                 <div className="ledger-row">
                   <motion.span
                     className="written"
@@ -182,7 +184,7 @@ function Editor({
         </span>
       )}
       {!person.isChild ? (
-        <button type="submit" className="penlink" style={{ minHeight: 38, fontSize: 18 }} disabled={pending}>
+        <button type="submit" className="penlink" disabled={pending}>
           Guardar
         </button>
       ) : (
@@ -192,7 +194,6 @@ function Editor({
         type="button"
         className="penlink"
         data-tone="danger"
-        style={{ minHeight: 38, fontSize: 18 }}
         onClick={remove}
         disabled={pending}
       >
@@ -248,9 +249,6 @@ function NewPerson({ first }: { first: boolean }) {
 
   return (
     <form className="line" onSubmit={submit} noValidate>
-      <span className="sticker" aria-hidden="true">
-        <WishStar on={false} size={28} />
-      </span>
       <div className="composer">
         {step === "name" ? (
           <input
@@ -310,7 +308,7 @@ function NewPerson({ first }: { first: boolean }) {
           )}
           <button
             type="submit"
-            className="ink-dot"
+            className="dot"
             disabled={pending || (step === "name" ? !nameOk : !complete)}
             aria-label={step === "name" ? "Siguiente: el presupuesto" : "Añadir a la familia"}
           >
@@ -353,6 +351,7 @@ export function RulesPaper({
 }) {
   const savedMax = manual ? String(maxPriceCents / 100).replace(".", ",") : "";
   const [day, setDay] = useState(reyes);
+  const [editDay, setEditDay] = useState(false);
   const [max, setMax] = useState(savedMax);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -367,21 +366,36 @@ export function RulesPaper({
   }
 
   return (
-    <motion.article className="paper paper-gap" {...paperIn(0.2, 0.6)}>
+    <motion.article className="paper paper-gap" {...paperIn(0.2)}>
       <h2 className="paper-title">Reglas</h2>
       <form onSubmit={submit}>
         <label className="note-question" htmlFor="reyes">
           Día de Reyes
         </label>
-        <input
-          id="reyes"
-          type="date"
-          className="hand-input"
-          value={day}
-          onChange={(e) => setDay(e.target.value)}
-          disabled={drawn}
-          required
-        />
+        {editDay ? (
+          <input
+            id="reyes"
+            type="date"
+            className="hand-input"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            required
+            autoFocus
+          />
+        ) : (
+          <div className="ledger-row">
+            <span className="written">
+              {longDay(day)} de {day.slice(0, 4)}
+            </span>
+            {!drawn && (
+              <span className="ledger-actions">
+                <button type="button" className="penlink" onClick={() => setEditDay(true)}>
+                  Cambiar
+                </button>
+              </span>
+            )}
+          </div>
+        )}
         <label className="note-question" htmlFor="max">
           Máximo por regalo
         </label>
@@ -489,7 +503,7 @@ export function DrawPaper({
     return (
       <>
         {(stops.length > 0 || (!blocked && notes.length > 0)) && (
-          <motion.article className="paper paper-gap" {...paperIn(0.3, -0.4)}>
+          <motion.article className="paper paper-gap" {...paperIn(0.3)}>
             <h2 className="paper-title">Antes de repartir</h2>
             {stops.map((text) => (
               <p key={text} className="pencil" data-tone="brick" role="alert">
@@ -504,7 +518,7 @@ export function DrawPaper({
               ))}
           </motion.article>
         )}
-        <div style={{ marginTop: 70 }}>
+        <div style={{ marginTop: 34 }}>
           {pending ? (
             <div className="seal-zone" role="status">
               <span style={{ color: "var(--gold)", height: 108, display: "grid", placeItems: "center" }}>
@@ -521,7 +535,7 @@ export function DrawPaper({
   }
 
   return (
-    <motion.article className="paper paper-gap" {...paperIn(0.3, -0.4)}>
+    <motion.article className="paper paper-gap" {...paperIn(0.3)}>
       <h2 className="paper-title">Reparto hecho</h2>
       <p className="pencil">
         {bought} de {count(total, "regalo comprado", "regalos comprados")}

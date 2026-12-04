@@ -1,14 +1,16 @@
 "use client";
 
 /**
- * The night of Reyes, drawn in layers that fill the whole screen:
+ * The night of Reyes. Back to front:
  *
- *   sky  >  stars and snow  >  the star  >  far dunes and the village
- *   >  the page content  >  the caravan and the near dune  >  close snow and gold dust
+ *   sky  >  stars and snow  >  the star  >  far dunes  >  near ground and the caravan
+ *   >  the page content  >  gold dust
  *
- * `progress` (0 to 1) walks the three kings toward the village under the star.
- * `flare` makes the star burst with light for a moment.
- * `arrived` lights every window of the village.
+ * Every shape has one flat color. The paper is always in front of the scene,
+ * so nothing ever covers what the person reads or writes.
+ *
+ * `progress` (0 to 1) walks the three kings across the ground, toward the star.
+ * `flare` makes the star turn and grow for a moment.
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isMuted, setMuted, sound } from "@/lib/fx";
@@ -41,19 +43,17 @@ function Camel({ x, delay }: { x: number; delay: number }) {
 export function Scene({
   progress,
   flare = false,
-  arrived = false,
   dim = false,
 }: {
   progress: number;
   flare?: boolean;
-  arrived?: boolean;
   /** True when a sheet of paper is on screen. The star steps back a little. */
   dim?: boolean;
 }) {
   const clamped = Math.min(1, Math.max(0, progress));
 
-  // The far layers move less than the page when it scrolls, and lean a little
-  // toward the pointer. Both are small: the goal is depth, not a show.
+  // The star moves a little less than the page when it scrolls, and the scene
+  // leans toward the mouse. Both are small: the goal is depth, not a show.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const root = document.documentElement;
@@ -77,62 +77,18 @@ export function Scene({
       <div className="scene-sky" aria-hidden="true" />
       <SceneCanvas />
 
-      <div className="scene" data-flare={flare} data-arrived={arrived} data-dim={dim} aria-hidden="true">
+      <div className="scene" data-flare={flare} data-dim={dim} aria-hidden="true">
         <div className="scene-star">
-          <span className="rays rays-a" />
-          <span className="rays rays-b" />
-          <span className="halo" />
-          <svg width="120" height="154" viewBox="0 0 92 118" fill="#f0c24b">
+          <svg width="104" height="133" viewBox="0 0 92 118">
             <path d="M46 4 52 44 88 50 52 56 46 114 40 56 4 50 40 44Z" />
             <path d="M46 30 49.5 46.5 66 50 49.5 53.5 46 70 42.5 53.5 26 50 42.5 46.5Z" transform="rotate(45 46 50)" />
           </svg>
         </div>
 
         <svg className="dune dune-far" viewBox="0 0 800 160" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="dune-far" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#2b4391" />
-              <stop offset="1" stopColor="#16285c" />
-            </linearGradient>
-          </defs>
-          <path d="M0 78C120 30 250 96 400 60 540 26 660 70 800 44V160H0Z" fill="url(#dune-far)" />
+          <path d="M0 74C140 34 270 92 420 60 560 30 680 66 800 42V160H0Z" />
         </svg>
 
-        {/* The village the kings travel to. Its windows are the only warm light on the ground. */}
-        <svg className="village" width="168" height="58" viewBox="0 0 168 58">
-          <g fill="#101c47">
-            <rect x="8" y="30" width="30" height="28" />
-            <rect x="34" y="20" width="26" height="38" />
-            <path d="M60 58V32a14 14 0 0 1 28 0v26Z" />
-            <rect x="86" y="26" width="34" height="32" />
-            <rect x="118" y="36" width="26" height="22" />
-            <path d="M152 58V22h2.4v36Z" />
-            <path d="M153 22c-7-6-14-5-18-1 6-2 12-1 18 1ZM153 22c7-6 13-5 15 0-5-2-10-2-15 0ZM153 22c-2-8-8-12-13-11 5 2 9 6 13 11ZM153 22c2-8 7-11 11-10-4 2-8 6-11 10Z" />
-            <path d="M4 58V34h2v24Z" />
-            <path d="M5 34c-5-4-10-3-12 0 4-1 8-1 12 0ZM5 34c5-4 9-3 11 1-4-2-7-2-11-1ZM5 34c-1-6-5-9-9-8 4 2 7 4 9 8Z" />
-          </g>
-          <g className="windows" fill="#f0c24b">
-            <rect x="16" y="38" width="5" height="7" rx="1" />
-            <rect x="43" y="28" width="5" height="7" rx="1" />
-            <rect x="71" y="36" width="6" height="9" rx="3" />
-            <rect x="96" y="34" width="5" height="7" rx="1" />
-            <rect x="108" y="34" width="5" height="7" rx="1" />
-            <rect x="127" y="43" width="5" height="7" rx="1" />
-          </g>
-        </svg>
-
-        <svg className="dune dune-mid" viewBox="0 0 800 120" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="dune-mid" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#1c3070" />
-              <stop offset="1" stopColor="#0f1c49" />
-            </linearGradient>
-          </defs>
-          <path d="M0 44C160 84 300 12 470 46 610 74 700 40 800 58V120H0Z" fill="url(#dune-mid)" />
-        </svg>
-      </div>
-
-      <div className="scene-front" aria-hidden="true">
         <div className="caravan" style={{ "--progress": clamped } as CSSProperties}>
           <svg width="126" height="34" viewBox="4 0 126 34">
             <Camel x={0} delay={0} />
@@ -140,21 +96,16 @@ export function Scene({
             <Camel x={86} delay={-1} />
           </svg>
         </div>
+
         <svg className="dune dune-near" viewBox="0 0 800 90" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="dune-near" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#101d49" />
-              <stop offset="1" stopColor="#070d24" />
-            </linearGradient>
-          </defs>
-          <path d="M0 30C180 4 380 48 560 22 660 8 740 18 800 26V90H0Z" fill="url(#dune-near)" />
+          <path d="M0 16Q400 4 800 16V90H0Z" />
         </svg>
       </div>
     </>
   );
 }
 
-/** The page content. It sits between the far scene and the near dune. */
+/** The page content. It is always in front of the scene. */
 export function Stage({ children, center = false }: { children: ReactNode; center?: boolean }) {
   return (
     <div className="stage" data-center={center}>
