@@ -1109,18 +1109,81 @@ button.dot:disabled {
   pointer-events: none;
 }
 
-/* The envelope rises and falls a little: it asks to be held. */
-.send-trigger[data-hot="true"] .send-envelope {
-  animation: envelope-invite 3.2s ease-in-out infinite;
+/* The letter waits half out of the open envelope. */
+.send-envelope .envelope-letter {
+  transform: translateY(-62px);
 }
 
-@keyframes envelope-invite {
+/*
+ * The gesture shows itself, in a slow loop: the small ring next to the words
+ * fills while the letter dips into the envelope, then both go back.
+ */
+.send-trigger[data-hot="true"] .envelope-letter {
+  animation: letter-dip 4.2s var(--ease-scene) infinite;
+}
+
+@keyframes letter-dip {
   0%,
-  100% {
-    transform: scale(0.62) translateY(0);
+  14% {
+    transform: translateY(-62px);
   }
-  50% {
-    transform: scale(0.62) translateY(-8px);
+  56%,
+  72% {
+    transform: translateY(-30px);
+  }
+  86%,
+  100% {
+    transform: translateY(-62px);
+  }
+}
+
+.hold-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: none;
+}
+
+.hold-hint {
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.hold-hint circle {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.hold-hint circle:first-child {
+  opacity: 0.28;
+}
+
+.hold-hint circle:last-child {
+  stroke-dasharray: 50.3;
+  stroke-dashoffset: 50.3;
+}
+
+.hold-label[data-hot="true"] .hold-hint circle:last-child {
+  animation: hold-hint 4.2s var(--ease-scene) infinite;
+}
+
+@keyframes hold-hint {
+  0%,
+  14% {
+    stroke-dashoffset: 50.3;
+    opacity: 1;
+  }
+  56%,
+  72% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  86%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
   }
 }
 
@@ -1195,10 +1258,42 @@ button.dot:disabled {
   right: 18px;
   top: 14px;
   height: 128px;
+  padding: 12px 16px 0;
+  overflow: hidden;
   border-radius: 3px;
-  background:
-    repeating-linear-gradient(transparent 0 17px, var(--rule-line) 17px 18px) 0 20px / 100% 100% no-repeat,
-    var(--paper);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-hand);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.envelope-letter b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.envelope-letter span {
+  display: block;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--pencil);
+}
+
+/* The reveal: the envelope fades and only the sheet stays. */
+.envelope-body,
+.envelope-front,
+.envelope-flap {
+  transition: opacity var(--calm) var(--ease);
+}
+
+.envelope[data-gone="true"] .envelope-body,
+.envelope[data-gone="true"] .envelope-front,
+.envelope[data-gone="true"] .envelope-flap {
+  opacity: 0;
 }
 
 .seal {
@@ -1209,6 +1304,33 @@ button.dot:disabled {
   width: 60px;
   height: 60px;
   margin: -30px 0 0 -30px;
+}
+
+/* The ring that fills while the person holds. The wax seal forms inside it. */
+.hold-ring {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 56%;
+  width: 84px;
+  height: 84px;
+  margin: -42px 0 0 -42px;
+}
+
+.hold-ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.hold-ring circle {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.hold-ring circle:first-child {
+  opacity: 0.18;
 }
 
 .seal-button {

@@ -332,6 +332,7 @@ export function Journey({ data }: { data: JourneyData }) {
                 title={`${data.name}, los Reyes te necesitan`}
                 hint="Toca el sello"
                 label="Romper el sello y ver tus encargos"
+                sheetTitle="Encargos reales"
                 onOpen={reveal}
               />
             </motion.section>

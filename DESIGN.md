@@ -54,7 +54,8 @@ Handwriting is 22px on a 38px line. The letter is ruled every 38px (`--rule`), a
 - **Choice list** (`.choice`): a short list with a hand-drawn box. One tap ticks a box.
 - **Hand link** (`.penlink`): words with one line under them, for the less important actions.
 - **Wax seal** (`.wax`, `.seal`, `.mini-seal`): the red dot with a crown, for the big moments: the draw, the sealed envelope, a sealed errand.
-- **Envelope** (`.envelope`): the two ceremonies, send and reveal.
+- **Envelope** (`.envelope`): the two ceremonies, send and reveal. The small sheet inside has the person's own words on it.
+- **Hold ring** (`.hold-hint`, `.hold-ring`): a ring that fills means "press and hold". Next to the words it fills in a slow loop, and the letter dips into the envelope at the same time: the gesture shows itself. During the hold the same ring fills on the envelope, and the wax seal forms inside it.
 - **Ring** (`.pulse`, `data-hot`): the slow ring around the next thing to touch. Gold on the night, red on paper.
 
 ## Motion
@@ -66,7 +67,9 @@ Handwriting is 22px on a 38px line. The letter is ruled every 38px (`--rule`), a
 | `--slow` | 900ms | The scene reacts |
 | `--pop` | spring curve | A star lands |
 
-Ceremonies last under 3 seconds. The person controls the send ceremony with the hold.
+Ceremonies last under 3 seconds. The person controls the send ceremony with the hold: the letter lifts and slides in, the flap closes, the wax grows, the crown is pressed in. If the person lets go, everything goes back. The envelope waits above the finger, so the hand never covers it. Then it flies to the star in a curve and leaves gold dust behind it.
+
+The reveal ends with the sheet coming out of the envelope toward the person. The sheet has the same title as the page that follows.
 
 A hold always has a fallback: two short taps play the ceremony, a keyboard holds with Enter or Space, and a screen reader starts it with one action.
 

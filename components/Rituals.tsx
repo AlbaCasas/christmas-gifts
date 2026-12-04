@@ -4,11 +4,16 @@
  * The two ceremonies of the journey.
  *
  * HoldToSend: the person presses the open envelope and holds. While they
- * hold, the letter slides in, the flap closes and the wax seal presses down.
- * If they let go early, everything goes back. When the seal is set, the
- * envelope flies to the star.
+ * hold, their own letter slides in, the flap closes and the wax seal forms
+ * inside a gold ring that fills. If they let go early, everything goes back.
+ * When the ring closes, the crown is pressed into the wax and the envelope
+ * flies to the star with a trail of gold dust.
  *
- * Summons: after the draw, a sealed envelope waits. A tap breaks the seal.
+ * Before the first hold, the envelope shows the gesture by itself: the letter
+ * dips into the envelope while a small ring next to the words fills, again and again.
+ *
+ * Summons: after the draw, a sealed envelope waits. A tap breaks the seal,
+ * and the sheet inside comes out toward the person.
  */
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
@@ -19,18 +24,46 @@ import { SealCrown } from "./icons";
 const FLAP_OPEN = 180;
 const HOLD_MS = 1500;
 
-// The hold, from 0 to 1, in three acts.
-const LETTER_IN = 0.5;
-const FLAP_SHUT = 0.74;
-const SEAL_SET = 0.94;
+// The hold, from 0 to 1, in acts.
+const RISE = 0.14; // the envelope comes up to the middle and the letter lifts
+const LETTER_IN = 0.5; // the letter is inside
+const FLAP_SHUT = 0.72; // the flap is closed
+const WAX_ON = 0.9; // the wax is on the flap
+const SEAL_SET = 0.94; // the ring is closed and the crown is pressed in
+
+/** The waiting envelope is this much smaller than the one of the ceremony. */
+const SMALL = 0.62;
+/** How far the letter sticks out of the open envelope, and how much it lifts before it goes in. */
+const PEEK = -62;
+const LIFT = 34;
+const RING = 2 * Math.PI * 39;
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+/** Where `v` is between `from` and `to`, as 0 to 1. */
+const span = (v: number, from: number, to: number) => clamp01((v - from) / (to - from));
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+/** Goes a little past the end and comes back, like something soft that lands. */
+const easeOutBack = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
 
 /**
  * Layers, back to front: inside, open flap, letter, pocket, closed flap, seal.
  * An open flap is behind the letter. A closed flap is in front of everything.
  */
-function EnvelopeShell({ flap, letter, seal }: { flap: ReactNode; letter?: ReactNode; seal?: ReactNode }) {
+function EnvelopeShell({
+  flap,
+  letter,
+  seal,
+  gone = false,
+}: {
+  flap: ReactNode;
+  letter?: ReactNode;
+  seal?: ReactNode;
+  /** The envelope fades and only the letter stays. */
+  gone?: boolean;
+}) {
   return (
-    <div className="envelope">
+    <div className="envelope" data-gone={gone}>
       <div className="envelope-body" />
       {letter}
       <div className="envelope-front" />
@@ -40,28 +73,38 @@ function EnvelopeShell({ flap, letter, seal }: { flap: ReactNode; letter?: React
   );
 }
 
+/** What is written on the small sheet: a title and the first lines, in the person's own words. */
+function MiniLetter({ title, lines = [] }: { title: string; lines?: string[] }) {
+  return (
+    <>
+      <b>{title}</b>
+      {lines.slice(0, 5).map((line, i) => (
+        <span key={i}>{line}</span>
+      ))}
+    </>
+  );
+}
+
 /** The middle of the star on screen. */
 function starPoint(): { x: number; y: number } {
   const star = document.querySelector(".scene-star svg");
-  if (!star) return { x: window.innerWidth - 90, y: 90 };
+  if (!star) return { x: window.innerWidth - 90, y: 110 };
   const box = star.getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + box.height * 0.42 };
 }
 
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-/** Where `v` is between `from` and `to`, as 0 to 1. */
-const span = (v: number, from: number, to: number) => clamp01((v - from) / (to - from));
-const easeOut = (t: number) => 1 - (1 - t) ** 3;
-
 export function HoldToSend({
   label,
   hot,
+  lines,
   onSeal,
   onFlown,
 }: {
   label: string;
-  /** True when this is the next thing to touch. The envelope then rises and falls. */
+  /** True when this is the next thing to touch. The envelope then shows the gesture by itself. */
   hot: boolean;
+  /** The wishes, to write on the small letter. */
+  lines: string[];
   /** The seal is set. Save now. */
   onSeal: () => void;
   /** The envelope reached the star. */
@@ -81,20 +124,49 @@ export function HoldToSend({
   // `hold` is how far the hold has gone. `flight` is the trip to the star.
   const hold = useMotionValue(0);
   const flight = useMotionValue(0);
-  // Where the small envelope is, from the middle of the screen, and where the star is.
+  // All three points are measured from the middle of the screen:
+  // where the small envelope is, where the big one waits, and where the star is.
   const from = useRef({ x: 0, y: 0 });
+  const rest = useRef({ x: 0, y: 0 });
   const to = useRef({ x: 0, y: 0 });
 
-  // The big envelope grows out of the small one, then waits in the middle.
-  const settle = () => 1 - easeOut(span(hold.get(), 0, 0.16));
-  const x = useTransform(() => from.current.x * settle() + to.current.x * flight.get());
-  const y = useTransform(() => from.current.y * settle() + to.current.y * flight.get());
-  const scale = useTransform(() => (1 - 0.38 * settle()) * (1 - 0.96 * flight.get()));
-  const rotate = useTransform(() => 20 * flight.get());
-  const letterY = useTransform(() => -190 * (1 - easeOut(span(hold.get(), 0.04, LETTER_IN))));
-  const flapTurn = useTransform(() => FLAP_OPEN * (1 - span(hold.get(), LETTER_IN, FLAP_SHUT)));
-  const sealScale = useTransform(() => 2.6 - 1.6 * easeOut(span(hold.get(), FLAP_SHUT + 0.04, SEAL_SET)));
-  const sealOpacity = useTransform(() => span(hold.get(), FLAP_SHUT + 0.04, FLAP_SHUT + 0.1));
+  // The big envelope grows out of the small one, then waits above the finger.
+  const settle = () => 1 - easeOut(span(hold.get(), 0, RISE));
+  // The flight is a curve: first almost straight up, then across to the star.
+  const path = (axis: "x" | "y") => {
+    const f = flight.get();
+    const a = rest.current[axis];
+    const b = to.current[axis];
+    const bend = a + (b - a) * (axis === "x" ? 0.06 : 0.92);
+    return (1 - f) ** 2 * a + 2 * (1 - f) * f * bend + f ** 2 * b;
+  };
+  const x = useTransform(() => from.current.x * settle() + path("x") * (1 - settle()));
+  const y = useTransform(() => from.current.y * settle() + path("y") * (1 - settle()));
+  const scale = useTransform(() => {
+    // The envelope gives a little when the crown is pressed in, then gets small as it flies away.
+    const press = 1 - 0.05 * Math.sin(Math.PI * span(hold.get(), SEAL_SET, 1));
+    return (1 - (1 - SMALL) * settle()) * press * (1 - 0.95 * flight.get() ** 1.4);
+  });
+  const rotate = useTransform(() => {
+    // It leans back before it leaves, then points where it goes.
+    const f = flight.get();
+    return 26 * f * f - 7 * Math.sin(Math.PI * Math.min(1, f * 2.5)) * (1 - f);
+  });
+
+  // The letter lifts a little, as if it took a breath, then slides in.
+  const letterY = useTransform(() => {
+    const h = hold.get();
+    if (h < RISE) return PEEK - LIFT * easeOut(span(h, 0, RISE));
+    return (PEEK - LIFT) * (1 - easeInOut(span(h, RISE, LETTER_IN)));
+  });
+  const flapTurn = useTransform(() => FLAP_OPEN * (1 - easeInOut(span(hold.get(), LETTER_IN, FLAP_SHUT))));
+  // The ring fills for the whole hold. The wax grows inside it, and the crown comes last.
+  const ringOffset = useTransform(() => RING * (1 - span(hold.get(), 0.03, SEAL_SET)));
+  const ringOpacity = useTransform(() => span(hold.get(), 0.02, 0.1) * (1 - span(hold.get(), SEAL_SET, 1)));
+  const waxScale = useTransform(() => easeOutBack(span(hold.get(), FLAP_SHUT + 0.02, WAX_ON)));
+  const waxOpacity = useTransform(() => span(hold.get(), FLAP_SHUT + 0.02, FLAP_SHUT + 0.05));
+  const crownScale = useTransform(() => 1.8 - 0.8 * easeOut(span(hold.get(), WAX_ON, SEAL_SET)));
+  const crownOpacity = useTransform(() => span(hold.get(), WAX_ON, SEAL_SET));
 
   // Each act has its own small sound and buzz, like steps of a lock.
   const passed = useRef(0);
@@ -105,11 +177,28 @@ export function HoldToSend({
     for (const [mark, act] of [
       [LETTER_IN, () => (buzz(10), sound.tick())],
       [FLAP_SHUT, () => (buzz(14), sound.tick())],
-      [SEAL_SET, () => (buzz([26, 40, 36]), sound.seal(), burstFrom(sealRef.current, 22, 0.9))],
+      [SEAL_SET, () => (buzz([26, 40, 36]), sound.seal(), burstFrom(sealRef.current, 26, 0.9))],
     ] as const) {
       if (passed.current < mark && v >= mark) act();
     }
     passed.current = v;
+  });
+
+  // The envelope leaves gold dust behind it on the way to the star.
+  // The dust starts at its back edge, so it never covers the seal.
+  const lastSpot = useRef<{ x: number; y: number } | null>(null);
+  useMotionValueEvent(flight, "change", (f) => {
+    if (f <= 0.02 || f >= 1) return;
+    const spot = { x: window.innerWidth / 2 + x.get(), y: window.innerHeight / 2 + y.get() };
+    const before = lastSpot.current;
+    lastSpot.current = spot;
+    if (!before) return;
+    const dx = spot.x - before.x;
+    const dy = spot.y - before.y;
+    const moved = Math.hypot(dx, dy);
+    if (moved < 0.5) return;
+    const back = 96 * scale.get();
+    burst(spot.x - (dx / moved) * back, spot.y - (dy / moved) * back, 1, 0.28);
   });
 
   useEffect(
@@ -123,8 +212,9 @@ export function HoldToSend({
   function fly() {
     const star = starPoint();
     to.current = { x: star.x - window.innerWidth / 2, y: star.y - window.innerHeight / 2 };
-    setTimeout(() => sound.flight(), 260);
-    animate(flight, 1, { duration: 0.95, delay: 0.3, ease: [0.6, 0, 0.9, 0.4] }).then(() => {
+    lastSpot.current = null;
+    setTimeout(() => sound.flight(), 220);
+    animate(flight, 1, { duration: 1.05, delay: 0.28, ease: [0.5, 0, 0.75, 0.35] }).then(() => {
       burst(star.x, star.y, 46, 1.5);
       sound.magic();
       buzz([10, 50, 10, 50, 20]);
@@ -144,10 +234,14 @@ export function HoldToSend({
   function measure() {
     const box = trigger.current?.getBoundingClientRect();
     if (!box) return;
-    from.current = {
-      x: box.left + box.width / 2 - window.innerWidth / 2,
-      y: box.top + box.height / 2 - window.innerHeight / 2,
-    };
+    const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    // The small envelope sits at the bottom of its button.
+    const smallY = box.bottom - (156 * SMALL) / 2;
+    from.current = { x: box.left + box.width / 2 - middle.x, y: smallY - middle.y };
+    // The big envelope waits above the finger, so the hand never covers it.
+    const restY = Math.max(190, Math.min(window.innerHeight * 0.42, smallY - 250));
+    rest.current = { x: 0, y: restY - middle.y };
+    to.current = rest.current;
   }
 
   function begin() {
@@ -160,7 +254,7 @@ export function HoldToSend({
       setTimeout(onFlown, 350);
       return;
     }
-    measure();
+    if (!active) measure();
     hold.stop();
     state.current = { holding: true, done: false, start: performance.now(), from: hold.get() };
     setActive(true);
@@ -210,6 +304,8 @@ export function HoldToSend({
     animate(hold, 1, { duration: HOLD_MS / 1000, ease: "linear" }).then(finish);
   }
 
+  const letter = <MiniLetter title="Queridos Reyes Magos:" lines={lines} />;
+
   return (
     <div className="send">
       <button
@@ -231,30 +327,53 @@ export function HoldToSend({
         onContextMenu={(event) => event.preventDefault()}
       >
         <span className="send-envelope" aria-hidden="true">
-          <EnvelopeShell flap={<div className="envelope-flap" style={{ transform: `rotateX(${FLAP_OPEN}deg)` }} />} />
+          <EnvelopeShell
+            letter={<div className="envelope-letter">{letter}</div>}
+            flap={<div className="envelope-flap" style={{ transform: `rotateX(${FLAP_OPEN}deg)` }} />}
+          />
         </span>
       </button>
-      <p className="seal-label fades" data-nudge={nudge} aria-live="polite">
+
+      {/* The small ring fills in a loop: it shows that a hold is needed. */}
+      <p className="seal-label hold-label fades" data-nudge={nudge} data-hot={hot && !active} aria-live="polite">
+        <svg className="hold-hint" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <circle cx="11" cy="11" r="8" />
+        </svg>
         {label}
       </p>
 
       {/* On the page body, so no moving parent can shift it. */}
       {active &&
         createPortal(
-        <div className="ritual" role="status">
-          <span className="visually-hidden">Enviando tu carta</span>
-          <motion.div style={{ x, y, scale, rotate }}>
-            <EnvelopeShell
-              letter={<motion.div className="envelope-letter" style={{ y: letterY }} />}
-              flap={<motion.div className="envelope-flap" data-front={flapInFront} style={{ rotateX: flapTurn }} />}
-              seal={
-                <motion.div ref={sealRef} className="seal" style={{ scale: sealScale, opacity: sealOpacity }}>
-                  <SealCrown />
-                </motion.div>
-              }
-            />
-          </motion.div>
-        </div>,
+          <div className="ritual" role="status">
+            <span className="visually-hidden">Enviando tu carta</span>
+            <motion.div style={{ x, y, scale, rotate }}>
+              <EnvelopeShell
+                letter={
+                  <motion.div className="envelope-letter" style={{ y: letterY }}>
+                    {letter}
+                  </motion.div>
+                }
+                flap={<motion.div className="envelope-flap" data-front={flapInFront} style={{ rotateX: flapTurn }} />}
+                seal={
+                  <>
+                    <motion.div className="hold-ring" style={{ opacity: ringOpacity }}>
+                      <svg viewBox="0 0 84 84" aria-hidden="true">
+                        <circle cx="42" cy="42" r="39" />
+                        <motion.circle cx="42" cy="42" r="39" strokeDasharray={RING} style={{ strokeDashoffset: ringOffset }} />
+                      </svg>
+                    </motion.div>
+                    <motion.div ref={sealRef} className="seal" style={{ scale: waxScale, opacity: waxOpacity }}>
+                      <motion.span style={{ display: "grid", scale: crownScale, opacity: crownOpacity }}>
+                        <SealCrown />
+                      </motion.span>
+                    </motion.div>
+                  </>
+                }
+              />
+            </motion.div>
+          </div>,
           document.body,
         )}
     </div>
@@ -266,24 +385,31 @@ export function Summons({
   title,
   hint,
   label,
+  sheetTitle,
   onOpen,
 }: {
   title: string;
   hint: string;
   label: string;
+  /** The words at the top of the sheet inside. */
+  sheetTitle: string;
   onOpen: () => void;
 }) {
   const still = useReducedMotion();
   const [opening, setOpening] = useState(false);
   const [flapInFront, setFlapInFront] = useState(true);
+  // The last act: the envelope fades and the sheet comes toward the person.
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!opening) return;
-    const done = setTimeout(onOpen, still ? 0 : 1250);
     const behind = setTimeout(() => setFlapInFront(false), 410);
+    const leave = setTimeout(() => setLeaving(true), still ? 0 : 1050);
+    const done = setTimeout(onOpen, still ? 0 : 1480);
     return () => {
-      clearTimeout(done);
       clearTimeout(behind);
+      clearTimeout(leave);
+      clearTimeout(done);
     };
   }, [opening, onOpen, still]);
 
@@ -309,13 +435,20 @@ export function Summons({
         transition={opening || still ? { duration: 0.2 } : { duration: 4, repeat: Infinity, ease: "easeInOut" }}
       >
         <EnvelopeShell
+          gone={leaving}
           letter={
             <motion.div
               className="envelope-letter"
               initial={false}
-              animate={{ y: opening ? -84 : 0 }}
-              transition={{ delay: 0.5, duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
-            />
+              animate={leaving ? { y: -120, scale: 1.45 } : { y: opening ? -84 : 0, scale: 1 }}
+              transition={
+                leaving
+                  ? { duration: 0.45, ease: [0.4, 0, 0.2, 1] }
+                  : { delay: 0.5, duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }
+              }
+            >
+              <MiniLetter title={sheetTitle} />
+            </motion.div>
           }
           flap={
             <motion.div

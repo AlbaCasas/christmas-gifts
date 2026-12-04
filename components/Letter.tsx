@@ -177,7 +177,13 @@ export function Letter({
             exit={{ opacity: 0 }}
             transition={{ type: "spring", stiffness: 240, damping: 20, delay: 0.3 }}
           >
-            <HoldToSend label="Mantén pulsado el sobre para enviar" hot onSeal={onSeal} onFlown={onFlown} />
+            <HoldToSend
+              label="Mantén pulsado para enviar"
+              hot
+              lines={wishes.map((w) => w.title)}
+              onSeal={onSeal}
+              onFlown={onFlown}
+            />
           </motion.div>
         )}
       </AnimatePresence>
