@@ -13,7 +13,7 @@
  * dips into the envelope while a small ring next to the words fills, again and again.
  *
  * Summons: after the draw, a sealed envelope waits. A tap breaks the seal,
- * and the sheet inside comes out toward the person.
+ * the flap opens and the sheet inside comes up. Then the page moves on.
  */
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
@@ -50,20 +50,9 @@ const easeOutBack = (t: number) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
  * Layers, back to front: inside, open flap, letter, pocket, closed flap, seal.
  * An open flap is behind the letter. A closed flap is in front of everything.
  */
-function EnvelopeShell({
-  flap,
-  letter,
-  seal,
-  gone = false,
-}: {
-  flap: ReactNode;
-  letter?: ReactNode;
-  seal?: ReactNode;
-  /** The envelope fades and only the letter stays. */
-  gone?: boolean;
-}) {
+function EnvelopeShell({ flap, letter, seal }: { flap: ReactNode; letter?: ReactNode; seal?: ReactNode }) {
   return (
-    <div className="envelope" data-gone={gone}>
+    <div className="envelope">
       <div className="envelope-body" />
       {letter}
       <div className="envelope-front" />
@@ -119,6 +108,8 @@ export function HoldToSend({
   const [active, setActive] = useState(false);
   const [flapInFront, setFlapInFront] = useState(false);
   const [nudge, setNudge] = useState(false);
+  // True when the seal is set. The words under the envelope then leave.
+  const [sealed, setSealed] = useState(false);
   const shortTaps = useRef(0);
 
   // `hold` is how far the hold has gone. `flight` is the trip to the star.
@@ -167,12 +158,14 @@ export function HoldToSend({
   const waxOpacity = useTransform(() => span(hold.get(), FLAP_SHUT + 0.02, FLAP_SHUT + 0.05));
   const crownScale = useTransform(() => 1.8 - 0.8 * easeOut(span(hold.get(), WAX_ON, SEAL_SET)));
   const crownOpacity = useTransform(() => span(hold.get(), WAX_ON, SEAL_SET));
+  // The small ring next to the words fills with the real hold.
+  const hintOffset = useTransform(() => 50.3 * (1 - span(hold.get(), 0.03, SEAL_SET)));
 
   // Each act has its own small sound and buzz, like steps of a lock.
   const passed = useRef(0);
   useMotionValueEvent(hold, "change", (v) => {
-    // The page steps back while the ceremony plays.
-    document.documentElement.style.setProperty("--sending", String(span(v, 0, 0.1)));
+    // The page moves up and out while the ceremony plays, and comes back if the person lets go.
+    document.documentElement.style.setProperty("--sending", String(easeInOut(span(v, 0, 0.26))));
     setFlapInFront(v > (LETTER_IN + FLAP_SHUT) / 2);
     for (const [mark, act] of [
       [LETTER_IN, () => (buzz(10), sound.tick())],
@@ -227,6 +220,7 @@ export function HoldToSend({
     state.current.done = true;
     state.current.holding = false;
     hold.set(1);
+    setSealed(true);
     onSeal();
     fly();
   }
@@ -335,10 +329,16 @@ export function HoldToSend({
       </button>
 
       {/* The small ring fills in a loop: it shows that a hold is needed. */}
-      <p className="seal-label hold-label fades" data-nudge={nudge} data-hot={hot && !active} aria-live="polite">
+      <p
+        className="seal-label hold-label"
+        data-nudge={nudge}
+        data-hot={hot && !active}
+        data-done={sealed}
+        aria-live="polite"
+      >
         <svg className="hold-hint" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
           <circle cx="11" cy="11" r="8" />
-          <circle cx="11" cy="11" r="8" />
+          <motion.circle cx="11" cy="11" r="8" style={{ strokeDashoffset: hintOffset }} />
         </svg>
         {label}
       </p>
@@ -398,17 +398,13 @@ export function Summons({
   const still = useReducedMotion();
   const [opening, setOpening] = useState(false);
   const [flapInFront, setFlapInFront] = useState(true);
-  // The last act: the envelope fades and the sheet comes toward the person.
-  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!opening) return;
     const behind = setTimeout(() => setFlapInFront(false), 410);
-    const leave = setTimeout(() => setLeaving(true), still ? 0 : 1050);
-    const done = setTimeout(onOpen, still ? 0 : 1480);
+    const done = setTimeout(onOpen, still ? 0 : 1250);
     return () => {
       clearTimeout(behind);
-      clearTimeout(leave);
       clearTimeout(done);
     };
   }, [opening, onOpen, still]);
@@ -421,31 +417,21 @@ export function Summons({
     setTimeout(() => sound.magic(), 420);
   }
 
-  // The words leave first, so the open flap and the letter have room.
-  const words = { opacity: opening ? 0 : 1, y: opening ? -10 : 0 };
-
   return (
     <div className="summons">
-      <motion.h1 className="display" animate={words} transition={{ duration: 0.2 }}>
-        {title}
-      </motion.h1>
+      <h1 className="display">{title}</h1>
       <motion.div
         style={{ position: "relative" }}
         animate={opening || still ? { y: 0 } : { y: [0, -8, 0] }}
         transition={opening || still ? { duration: 0.2 } : { duration: 4, repeat: Infinity, ease: "easeInOut" }}
       >
         <EnvelopeShell
-          gone={leaving}
           letter={
             <motion.div
               className="envelope-letter"
               initial={false}
-              animate={leaving ? { y: -120, scale: 1.45 } : { y: opening ? -84 : 0, scale: 1 }}
-              transition={
-                leaving
-                  ? { duration: 0.45, ease: [0.4, 0, 0.2, 1] }
-                  : { delay: 0.5, duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }
-              }
+              animate={{ y: opening ? -84 : 0 }}
+              transition={{ delay: 0.5, type: "spring", stiffness: 220, damping: 24 }}
             >
               <MiniLetter title={sheetTitle} />
             </motion.div>
@@ -461,7 +447,7 @@ export function Summons({
           }
           seal={
             opening ? (
-              // The seal breaks in two halves that fall away.
+              // The seal breaks in two halves that fall off the screen.
               <>
                 {[-1, 1].map((side) => (
                   <motion.div
@@ -471,9 +457,9 @@ export function Summons({
                       clipPath:
                         side < 0 ? "polygon(0 0, 54% 0, 46% 100%, 0 100%)" : "polygon(54% 0, 100% 0, 100% 100%, 46% 100%)",
                     }}
-                    initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
-                    animate={{ x: side * 26, y: 54, rotate: side * 38, opacity: 0 }}
-                    transition={{ duration: 0.5, ease: [0.5, 0, 0.9, 0.5] }}
+                    initial={{ x: 0, y: 0, rotate: 0 }}
+                    animate={{ x: side * 46, y: 900, rotate: side * 120 }}
+                    transition={{ duration: 0.75, ease: [0.5, 0, 1, 0.6] }}
                   >
                     <SealCrown />
                   </motion.div>
@@ -498,9 +484,7 @@ export function Summons({
           />
         )}
       </motion.div>
-      <motion.p className="night-note" animate={words} transition={{ duration: 0.2 }}>
-        {hint}
-      </motion.p>
+      <p className="night-note">{hint}</p>
     </div>
   );
 }

@@ -350,6 +350,8 @@ a {
   padding: 14px 18px 150px;
   display: flex;
   flex-direction: column;
+  /* Pages come in and go out at the top and bottom edges. */
+  overflow-y: clip;
 }
 
 .topbar {
@@ -1057,6 +1059,14 @@ button.dot:disabled {
   min-height: 36px;
 }
 
+/* The questions slide inside the note. The note cuts them at its own edge. */
+.panes {
+  position: relative;
+  margin: 0 -22px;
+  padding: 0 22px;
+  overflow: hidden;
+}
+
 .note-actions {
   display: flex;
   align-items: center;
@@ -1074,8 +1084,9 @@ button.dot:disabled {
 
 /* ---------- The envelope ---------- */
 
+/* While the envelope takes the letter, the page moves up and out of the screen. */
 .fades {
-  opacity: calc(1 - var(--sending, 0));
+  transform: translateY(calc(var(--sending, 0) * -110vh));
 }
 
 .send {
@@ -1142,6 +1153,12 @@ button.dot:disabled {
   align-items: center;
   gap: 10px;
   max-width: none;
+}
+
+/* The seal is set: the words are not needed any more and drop out of the screen. */
+.hold-label[data-done="true"] {
+  transform: translateY(60vh);
+  transition: transform 0.4s cubic-bezier(0.5, 0, 0.8, 0.3);
 }
 
 .hold-hint {
@@ -1283,18 +1300,7 @@ button.dot:disabled {
   color: var(--pencil);
 }
 
-/* The reveal: the envelope fades and only the sheet stays. */
-.envelope-body,
-.envelope-front,
-.envelope-flap {
-  transition: opacity var(--calm) var(--ease);
-}
 
-.envelope[data-gone="true"] .envelope-body,
-.envelope[data-gone="true"] .envelope-front,
-.envelope[data-gone="true"] .envelope-flap {
-  opacity: 0;
-}
 
 .seal {
   position: absolute;
@@ -1347,9 +1353,10 @@ button.dot:disabled {
   width: 100%;
 }
 
+/* The space under the title is for the open flap and the sheet that comes up. */
 .summons h1 {
   max-width: 10.5em;
-  margin: 0 auto var(--s6);
+  margin: 0 auto 104px;
   font-size: clamp(32px, 9vw, 44px);
 }
 
@@ -1386,20 +1393,26 @@ button.dot:disabled {
   position: relative;
 }
 
+/* The gift, its price, and who it is for. A tap shows where to buy it. */
 .errand-main {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--s3);
   text-align: left;
+  color: var(--ink);
 }
 
-.errand-main .written {
-  transition: color var(--calm) var(--ease);
+.errand-main:disabled {
+  cursor: default;
 }
 
 .errand-main .written:first-of-type {
   overflow-wrap: anywhere;
+}
+
+.errand-main .pencil {
+  grid-column: 1 / -1;
 }
 
 .errand[data-bought="true"] .errand-main .written {
@@ -1408,42 +1421,41 @@ button.dot:disabled {
   text-decoration-thickness: 1.5px;
 }
 
-.errand .tick {
+/* The box in the margin. Its touch area is the whole margin next to the gift. */
+.errand-tick {
   position: absolute;
-  left: -49px;
-  top: 6px;
-  width: 26px;
-  height: 26px;
-  pointer-events: none;
+  left: -58px;
+  top: 0;
+  width: 58px;
+  height: calc(var(--rule) * 2);
+  padding-top: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
 }
 
-/* Where to buy it, and until when. */
-.errand-where {
+/* Only the gift to buy next shows this line. */
+.errand-go {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s3);
   white-space: nowrap;
 }
 
-.shop-link {
+.shop-go {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  min-width: 0;
+  gap: var(--s2);
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: rgba(35, 32, 28, 0.45);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 5px;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
-.shop-link span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.shop-link svg {
-  flex: none;
+.shop-go .dot {
+  width: 26px;
+  height: 26px;
 }
 
 .ledger-bar {

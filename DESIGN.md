@@ -17,7 +17,8 @@ A few paper objects sit in front of that scene: the letter, a small note for one
 4. Nothing is decoration. No texture, no tilted sheets, no tape, no glow, no light rays. If an element does not help the person do something, remove it.
 5. The paper is always in front of the scene. The scene never covers what the person reads or writes.
 6. Motion has a cause. An element moves because the person did something, or because it is part of the weather.
-7. No middle dots, no emoji, no borders around controls.
+7. Things move, they do not fade. A page, a note or a question comes in from an edge and leaves at an edge. Opacity is only for the dark layer behind a note.
+8. No middle dots, no emoji, no borders around controls.
 
 ## Color
 
@@ -51,6 +52,7 @@ Handwriting is 22px on a 38px line. The letter is ruled every 38px (`--rule`), a
 - **Paper** (`.paper`): a straight ruled sheet with a margin line. Stars and tick boxes go in the margin. One shadow (`--lift`).
 - **Note** (`.note`): a plain sheet for one question. It sits near the top of the screen, so the phone keyboard never covers it. Back and close are at its top.
 - **Red dot** (`.dot`): the one shape that means "touch here to go on". It has an icon, and words next to it when the action needs a name.
+- **Errand** (`.errand`): a gift to buy is two lines, the gift with its price and who it is for. The box in the margin ticks it. Only one gift at a time shows the line with the shop and the last day: the next one to buy, or the one the person taps.
 - **Choice list** (`.choice`): a short list with a hand-drawn box. One tap ticks a box.
 - **Hand link** (`.penlink`): words with one line under them, for the less important actions.
 - **Wax seal** (`.wax`, `.seal`, `.mini-seal`): the red dot with a crown, for the big moments: the draw, the sealed envelope, a sealed errand.
@@ -66,6 +68,8 @@ Handwriting is 22px on a 38px line. The letter is ruled every 38px (`--rule`), a
 | `--calm` | 320ms | A state change |
 | `--slow` | 900ms | The scene reacts |
 | `--pop` | spring curve | A star lands |
+
+A scene change is one movement, like a scroll: the old page leaves at the top while the new one comes in from the bottom, at the same speed. Going back does the opposite. The questions of the note move the same way, from right to left.
 
 Ceremonies last under 3 seconds. The person controls the send ceremony with the hold: the letter lifts and slides in, the flap closes, the wax grows, the crown is pressed in. If the person lets go, everything goes back. The envelope waits above the finger, so the hand never covers it. Then it flies to the star in a curve and leaves gold dust behind it.
 

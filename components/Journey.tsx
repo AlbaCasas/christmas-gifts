@@ -47,11 +47,19 @@ function applyWishChange(wishes: WishView[], change: WishChange): WishView[] {
   }
 }
 
-const sceneMotion = {
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -12, transition: { duration: 0.2 } },
-  transition: { duration: 0.45, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] },
+/** The order of the journey. A later scene comes from below, an earlier one from above. */
+const ORDER: SceneName[] = ["welcome", "letter", "sent", "summons", "errands", "waiting", "blank"];
+
+/**
+ * A scene change is one movement, like a scroll: the old page leaves at one
+ * edge while the new one comes in from the other, at the same speed.
+ */
+const screen = () => (typeof window === "undefined" ? 900 : window.innerHeight);
+const travel = { type: "spring" as const, stiffness: 170, damping: 26 };
+const page = {
+  from: (dir: number) => ({ y: dir * screen() }),
+  here: { y: 0, transition: travel },
+  gone: (dir: number) => ({ y: -dir * screen(), transition: travel }),
 };
 
 export function Journey({ data }: { data: JourneyData }) {
@@ -123,8 +131,13 @@ export function Journey({ data }: { data: JourneyData }) {
     progress = 0.5 + (0.5 * boughtCount) / Math.max(1, errands.length);
   }
 
-  // Each scene starts at the top of the page.
+  // Forward in the journey, the next page comes from below. Back, from above.
   const lastScene = useRef(scene);
+  const dir = useRef(1);
+  if (lastScene.current !== scene) dir.current = ORDER.indexOf(scene) >= ORDER.indexOf(lastScene.current) ? 1 : -1;
+  const sceneMotion = { variants: page, custom: dir.current, initial: "from", animate: "here", exit: "gone" };
+
+  // Each scene starts at the top of the page.
   useEffect(() => {
     if (lastScene.current !== scene) window.scrollTo({ top: 0 });
     lastScene.current = scene;
@@ -263,7 +276,7 @@ export function Journey({ data }: { data: JourneyData }) {
 
       <Stage>
         <TopBar />
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
           {scene === "welcome" && (
             <motion.section key="welcome" className="hero" {...sceneMotion}>
               <h1 className="display">Hola, {data.name}</h1>

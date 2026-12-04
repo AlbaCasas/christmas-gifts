@@ -11,7 +11,7 @@
  * what, how much, where, how long. Nothing else is on screen.
  */
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { MIN_GIFTS, SHIPPING_OPTIONS, WISHLIST_GOAL } from "@/lib/config";
 import { buzz, sound } from "@/lib/fx";
 import { euros, longDay } from "@/lib/format";
@@ -81,11 +81,8 @@ export function Letter({
   return (
     <>
       <div className="fades">
-        <motion.article
+        <article
           className="paper"
-          initial={{ y: 60, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 130, damping: 19, delay: 0.1 }}
           aria-label={`Tu carta. ${gold} de ${wishes.length} regalos listos.`}
         >
           <h2 className="paper-title" style={{ fontSize: "clamp(22px, 6.4vw, 28px)" }}>
@@ -102,10 +99,9 @@ export function Letter({
                     className="line"
                     data-wish={wish.id}
                     layout="position"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.3 }}
+                    exit={{ height: 0 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    style={{ overflowY: "clip" }}
                   >
                     <AnimatePresence initial={false}>
                       {wish.status === "ok" && (
@@ -164,7 +160,7 @@ export function Letter({
             <br />
             <b>{name}</b>
           </p>
-        </motion.article>
+        </article>
       </div>
 
       {/* The envelope comes when the letter can be sent. Before that, each wish says what it needs. */}
@@ -172,10 +168,10 @@ export function Letter({
         {missing <= 0 && (
           <motion.div
             key="send"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ type: "spring", stiffness: 240, damping: 20, delay: 0.3 }}
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            exit={{ scale: 0 }}
+            transition={{ type: "spring", stiffness: 260, damping: 22, delay: 0.3 }}
           >
             <HoldToSend
               label="Mantén pulsado para enviar"
@@ -270,10 +266,23 @@ export function WishFlow({
   const [canPaste, setCanPaste] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const finishing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The questions move like a strip of film: forward to the left, back to the right.
+  const [dir, setDir] = useState(1);
+  // The note takes the height of the question it shows.
+  const [paneHeight, setPaneHeight] = useState<number | null>(null);
+  const watcher = useRef<ResizeObserver | null>(null);
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    watcher.current?.disconnect();
+    watcher.current = new ResizeObserver(() => setPaneHeight(node.offsetHeight));
+    watcher.current.observe(node);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     setStep("what");
+    setDir(1);
+    setPaneHeight(null);
     setTitle("");
     setPrice("");
     setLink("");
@@ -286,7 +295,7 @@ export function WishFlow({
 
   // Each question starts with the cursor on its line.
   useEffect(() => {
-    if (open) field.current?.focus();
+    if (open) field.current?.focus({ preventScroll: true });
   }, [open, step]);
 
   const cents = parsePrice(price);
@@ -296,6 +305,7 @@ export function WishFlow({
     buzz(6);
     setError(null);
     setDays(null);
+    setDir(BEFORE[step] === next ? -1 : 1);
     setStep(next);
   }
 
@@ -342,116 +352,137 @@ export function WishFlow({
       : " ";
 
   return (
-    <Note open={open} title={QUESTIONS[step]} onClose={onClose} onBack={before ? () => go(before) : undefined}>
+    <Note
+      open={open}
+      title={QUESTIONS[step]}
+      showTitle={false}
+      onClose={onClose}
+      onBack={before ? () => go(before) : undefined}
+    >
       <form onSubmit={submit} noValidate>
-        {step !== "what" && (
-          <p className="pencil">
-            {title.trim()}
-            {step !== "price" && cents ? `, ${euros(cents)}` : ""}
-          </p>
-        )}
+        <motion.div
+          className="panes"
+          animate={{ height: paneHeight ?? "auto" }}
+          transition={{ type: "spring", stiffness: 380, damping: 36 }}
+        >
+          <AnimatePresence initial={false} custom={dir} mode="popLayout">
+            <motion.div
+              key={step}
+              custom={dir}
+              variants={{
+                from: (d: number) => ({ x: `${d * 108}%` }),
+                here: { x: 0 },
+                gone: (d: number) => ({ x: `${d * -108}%` }),
+              }}
+              initial="from"
+              animate="here"
+              exit="gone"
+              transition={{ type: "spring", stiffness: 380, damping: 36 }}
+            >
+              <div ref={measure}>
+                <h2>{QUESTIONS[step]}</h2>
+                {step !== "what" && (
+                  <p className="pencil">
+                    {title.trim()}
+                    {step !== "price" && cents ? `, ${euros(cents)}` : ""}
+                  </p>
+                )}
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={step}
-            initial={{ opacity: 0, x: 22 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -22 }}
-            transition={{ duration: 0.18 }}
-          >
-            {step === "what" && (
-              <input
-                ref={field}
-                id="wish-title"
-                className="hand-input"
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  setError(null);
-                }}
-                placeholder="Unas zapatillas, un libro…"
-                aria-label={QUESTIONS.what}
-                maxLength={80}
-                enterKeyHint="next"
-                autoComplete="off"
-              />
-            )}
+                {step === "what" && (
+                  <input
+                    ref={field}
+                    id="wish-title"
+                    className="hand-input"
+                    value={title}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Unas zapatillas, un libro…"
+                    aria-label={QUESTIONS.what}
+                    maxLength={80}
+                    enterKeyHint="next"
+                    autoComplete="off"
+                  />
+                )}
 
-            {step === "price" && (
-              <div className="field-row" style={{ gridTemplateColumns: "110px auto", justifyContent: "start" }}>
-                <input
-                  ref={field}
-                  id="wish-price"
-                  className="hand-input num"
-                  value={price}
-                  onChange={(e) => {
-                    setPrice(e.target.value);
-                    setError(null);
-                  }}
-                  placeholder="25"
-                  aria-label="Precio en euros"
-                  inputMode="decimal"
-                  enterKeyHint="next"
-                  autoComplete="off"
-                />
-                <span className="written" aria-hidden="true">
-                  euros
-                </span>
-              </div>
-            )}
+                {step === "price" && (
+                  <div className="field-row" style={{ gridTemplateColumns: "110px auto", justifyContent: "start" }}>
+                    <input
+                      ref={field}
+                      id="wish-price"
+                      className="hand-input num"
+                      value={price}
+                      onChange={(e) => {
+                        setPrice(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="25"
+                      aria-label="Precio en euros"
+                      inputMode="decimal"
+                      enterKeyHint="next"
+                      autoComplete="off"
+                    />
+                    <span className="written" aria-hidden="true">
+                      euros
+                    </span>
+                  </div>
+                )}
 
-            {step === "where" && (
-              <div className="field-row">
-                <input
-                  ref={field}
-                  id="wish-link"
-                  className="hand-input"
-                  value={link}
-                  onChange={(e) => {
-                    setLink(e.target.value);
-                    setError(null);
-                  }}
-                  placeholder="Pega aquí el enlace"
-                  aria-label="Enlace de la tienda"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoComplete="off"
-                  enterKeyHint="next"
-                />
-                {canPaste && link === "" && (
-                  <button type="button" className="penlink" onClick={paste}>
-                    Pegar
-                  </button>
+                {step === "where" && (
+                  <div className="field-row">
+                    <input
+                      ref={field}
+                      id="wish-link"
+                      className="hand-input"
+                      value={link}
+                      onChange={(e) => {
+                        setLink(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Pega aquí el enlace"
+                      aria-label="Enlace de la tienda"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      autoComplete="off"
+                      enterKeyHint="next"
+                    />
+                    {canPaste && link === "" && (
+                      <button type="button" className="penlink" onClick={paste}>
+                        Pegar
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {step === "when" && <Choices reyes={reyes} today={today} days={days} onPick={pick} />}
+
+                {/* The last question answers itself with one tap. The others need "Siguiente". */}
+                {step !== "when" && (
+                  <>
+                    <p className="pencil" role="status" data-tone={error ? "brick" : undefined}>
+                      {hint}
+                    </p>
+                    <div className="note-actions">
+                      {step === "where" ? (
+                        <button type="button" className="penlink" onClick={() => onDone(title, price)}>
+                          Lo pongo luego
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <SealSmall type="submit" icon={<ArrowRight size={24} />}>
+                        Siguiente
+                      </SealSmall>
+                    </div>
+                  </>
                 )}
               </div>
-            )}
-
-            {step === "when" && <Choices reyes={reyes} today={today} days={days} onPick={pick} />}
-          </motion.div>
-        </AnimatePresence>
-
-        {/* The last question answers itself with one tap. The others need "Siguiente". */}
-        {step !== "when" && (
-          <>
-            <p className="pencil" role="status" data-tone={error ? "brick" : undefined}>
-              {hint}
-            </p>
-            <div className="note-actions">
-              {step === "where" ? (
-                <button type="button" className="penlink" onClick={() => onDone(title, price)}>
-                  Lo pongo luego
-                </button>
-              ) : (
-                <span />
-              )}
-              <SealSmall type="submit" icon={<ArrowRight size={24} />}>
-                Siguiente
-              </SealSmall>
-            </div>
-          </>
-        )}
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
       </form>
     </Note>
   );

@@ -164,12 +164,15 @@ export function SealSmall({
 export function Note({
   open,
   title,
+  showTitle = true,
   onClose,
   onBack,
   children,
 }: {
   open: boolean;
   title: string;
+  /** False when the content writes its own title. */
+  showTitle?: boolean;
   onClose: () => void;
   /** Shows an arrow to go to the question before this one. */
   onBack?: () => void;
@@ -214,10 +217,10 @@ export function Note({
               aria-modal="true"
               aria-label={title}
               tabIndex={-1}
-              initial={{ opacity: 0, y: 28 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16, transition: { duration: 0.16 } }}
-              transition={{ type: "spring", stiffness: 340, damping: 28 }}
+              initial={{ y: "-160%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "-160%", transition: { duration: 0.24, ease: [0.5, 0, 0.8, 0.3] } }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
             >
               <div className="note-top">
                 {onBack ? (
@@ -231,7 +234,7 @@ export function Note({
                   <Close />
                 </button>
               </div>
-              <h2>{title}</h2>
+              {showTitle && <h2>{title}</h2>}
               {children}
             </motion.div>
           </div>
