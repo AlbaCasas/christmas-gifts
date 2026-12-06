@@ -46,8 +46,20 @@ const SCHEMA = [
   `INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
 ];
 
+/**
+ * The connection string that Vercel sets when Neon is connected to the project.
+ * If the person gave the database a prefix in Vercel, the name has that prefix.
+ */
+export function databaseUrl(): string | undefined {
+  const env = process.env;
+  if (env.DATABASE_URL) return env.DATABASE_URL;
+  if (env.POSTGRES_URL) return env.POSTGRES_URL;
+  const key = Object.keys(env).find((name) => /_(DATABASE|POSTGRES)_URL$/.test(name));
+  return key ? env[key] : undefined;
+}
+
 async function connect(): Promise<Query> {
-  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const url = databaseUrl();
   let query: Query;
 
   if (url) {
