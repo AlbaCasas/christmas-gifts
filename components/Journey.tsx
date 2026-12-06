@@ -92,6 +92,9 @@ export function Journey({ data }: { data: JourneyData }) {
   const [flare, setFlare] = useState(false);
   const [revealed, setRevealed] = useState<boolean | null>(null);
   const [openWish, setOpenWish] = useState<WishView | null>(null);
+  // The wish that was just deleted. A line on the letter offers to put it back.
+  const [undo, setUndo] = useState<{ wish: WishView; index: number } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [flowOpen, setFlowOpen] = useState(false);
   const [showLetter, setShowLetter] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -223,11 +226,24 @@ export function Journey({ data }: { data: JourneyData }) {
   function remove(wish: WishView) {
     setOpenWish(null);
     setProblem(null);
+    // For a few seconds the person can take it back.
+    clearTimeout(undoTimer.current);
+    setUndo({ wish, index: Math.max(0, wishes.findIndex((w) => w.id === wish.id)) });
+    undoTimer.current = setTimeout(() => setUndo(null), 6000);
     startTransition(async () => {
       changeWishes({ kind: "remove", id: wish.id });
       const result = await removeWish(token, wish.id);
       if (!result.ok) setProblem(result.error);
     });
+  }
+
+  /** Writes the deleted wish on the letter again. */
+  function restore() {
+    if (!undo) return;
+    const { wish } = undo;
+    clearTimeout(undoTimer.current);
+    setUndo(null);
+    add(wish.title, String(wish.priceCents / 100), wish.url ?? undefined, wish.shippingDays ?? undefined, wish.place ?? undefined);
   }
 
   function send() {
@@ -342,6 +358,9 @@ export function Journey({ data }: { data: JourneyData }) {
                 maxPriceCents={data.maxPriceCents}
                 onNew={() => setFlowOpen(true)}
                 onOpen={setOpenWish}
+                onRemove={remove}
+                gone={undo}
+                onUndo={restore}
                 onSeal={send}
                 onFlown={endRitual}
               />

@@ -612,6 +612,40 @@ a {
   grid-column: 1 / -1;
 }
 
+/* A wish, and the red area with a bin that a swipe pulls out of the edge of the paper. */
+.line-swipe {
+  position: relative;
+  margin-right: -20px;
+  padding-right: 20px;
+  touch-action: pan-y;
+}
+
+/* For a few seconds, the place of a deleted wish offers to put it back. */
+.line-gone {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.line-gone .penlink {
+  min-height: var(--rule);
+  font-size: 18px;
+  text-underline-offset: 5px;
+}
+
+.line-delete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--lacre);
+  color: #ffffff;
+}
+
 .sticker {
   position: absolute;
   left: -48px;
@@ -791,21 +825,32 @@ button.dot:disabled {
 .seal-small {
   display: inline-flex;
   align-items: center;
-  gap: var(--s3);
-  min-height: 56px;
+  gap: 10px;
+  min-height: 48px;
   font-family: var(--font-hand);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--ink);
 }
 
-.seal-small:disabled {
-  opacity: 0.45;
-  cursor: default;
+.seal-small .dot {
+  width: 40px;
+  height: 40px;
 }
 
-.on-night.seal-small {
-  color: var(--on-night);
+/* A small action that must not shout: an icon and one word in pencil. */
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  font-family: var(--font-hand);
+  font-size: 19px;
+  color: var(--pencil);
+}
+
+.quiet:active {
+  color: var(--lacre);
 }
 
 /* The wax seal with the crown: for the big moments. */

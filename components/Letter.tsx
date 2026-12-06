@@ -6,12 +6,14 @@
  * The sheet is quiet: a title, the wishes, and one line to add a wish.
  * A wish that is ready shows a gold star and nothing else. A wish that
  * needs something says so in one short line, and a tap opens it.
+ * A swipe to the left on a wish shows a red area with a bin: a tap on it, or a
+ * long swipe, deletes the wish. For a few seconds a line in its place offers to put it back.
  *
  * To add a wish, the person answers one question at a time on a small note.
  * A name and a price are enough. "Where to buy it" has three easy answers:
  * a shop in the street, the internet, or "I do not know".
  */
-import { AnimatePresence, motion } from "motion/react";
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type PanInfo } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { MIN_GIFTS, SHIPPING_OPTIONS, WISHLIST_GOAL } from "@/lib/config";
 import { buzz, sound } from "@/lib/fx";
@@ -19,7 +21,7 @@ import { euros, longDay } from "@/lib/format";
 import { buyBy, isLate, parseLink, parsePrice, type Day } from "@/lib/rules";
 import type { WishView } from "@/lib/view";
 import { Note, SealSmall, TickBox } from "./Controls";
-import { ArrowRight, Check, Plus, WishStar } from "./icons";
+import { ArrowRight, Check, Plus, Trash, WishStar } from "./icons";
 import { HoldToSend } from "./Rituals";
 
 /** What a wish still needs, in one short line. A wish that is ready needs no words. */
@@ -41,6 +43,179 @@ function useSettled(): boolean {
   return settled;
 }
 
+/** The width of the red area when it rests open. */
+const REVEAL = 72;
+const snap = { type: "spring" as const, stiffness: 420, damping: 38 };
+
+/**
+ * One wish. A swipe to the left pulls a red area with a bin out of the edge
+ * of the paper, under the finger. The words do not move, so the name of the
+ * wish stays readable. The page still scrolls up and down.
+ */
+function WishRow({
+  wish,
+  note,
+  settled,
+  open,
+  hint,
+  onOpen,
+  onSwipe,
+  onRemove,
+}: {
+  wish: WishView;
+  note: string | null;
+  settled: boolean;
+  /** True when this row shows its bin. Only one row does at a time. */
+  open: boolean;
+  /** True once, for the first wish: the bin shows for a moment, so the person knows it is there. */
+  hint: boolean;
+  onOpen: () => void;
+  onSwipe: (open: boolean) => void;
+  onRemove: () => void;
+}) {
+  const still = useReducedMotion();
+  const box = useRef<HTMLDivElement>(null);
+  // How much of the red area shows, in pixels.
+  const reveal = useMotionValue(0);
+  const pan = useRef<{ from: number; sideways: boolean | null }>({ from: 0, sideways: null });
+  const moved = useRef(false);
+
+  useEffect(() => {
+    const controls = animate(reveal, open ? REVEAL : 0, snap);
+    return () => controls.stop();
+  }, [open, reveal]);
+
+  useEffect(() => {
+    if (!hint || still) return;
+    const controls = animate(reveal, [0, 44, 0], { duration: 1.1, delay: 2, ease: "easeInOut" });
+    return () => controls.stop();
+  }, [hint, still, reveal]);
+
+  function onPan(_: unknown, info: PanInfo) {
+    const state = pan.current;
+    // The first clear movement decides: sideways is a swipe, up or down is a scroll.
+    if (state.sideways === null) {
+      if (Math.abs(info.offset.x) < 6 && Math.abs(info.offset.y) < 6) return;
+      state.sideways = Math.abs(info.offset.x) > Math.abs(info.offset.y);
+      moved.current = state.sideways;
+    }
+    if (!state.sideways) return;
+    const width = box.current?.offsetWidth ?? 300;
+    reveal.set(Math.min(width, Math.max(0, state.from - info.offset.x)));
+  }
+
+  function onPanEnd(_: unknown, info: PanInfo) {
+    setTimeout(() => (moved.current = false), 60);
+    if (!pan.current.sideways) return;
+    const width = box.current?.offsetWidth ?? 300;
+    // A long or fast swipe deletes at once. A short one only shows the bin.
+    if (reveal.get() > width * 0.55 || info.velocity.x < -900) {
+      buzz(16);
+      return onRemove();
+    }
+    const show = reveal.get() > REVEAL / 2;
+    animate(reveal, show ? REVEAL : 0, snap);
+    onSwipe(show);
+  }
+
+  return (
+    <motion.li
+      className="line"
+      data-wish={wish.id}
+      layout="position"
+      initial={false}
+      exit={{ height: 0 }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      style={{ overflowY: "clip" }}
+    >
+      <AnimatePresence initial={false}>
+        {wish.status === "ok" && (
+          <motion.span
+            className="sticker"
+            initial={settled ? { scale: 0, rotate: -90 } : false}
+            animate={{ scale: 1, rotate: 0 }}
+            exit={{ scale: 0 }}
+            transition={{ type: "spring", stiffness: 380, damping: 14, delay: settled ? 0.5 : 0 }}
+          >
+            <WishStar size={26} />
+          </motion.span>
+        )}
+      </AnimatePresence>
+      <motion.div
+        ref={box}
+        className="line-swipe"
+        onPanStart={() => (pan.current = { from: reveal.get(), sideways: null })}
+        onPan={onPan}
+        onPanEnd={onPanEnd}
+      >
+        <button
+          type="button"
+          className="line-main"
+          onClick={() => {
+            if (moved.current) return;
+            if (open) return onSwipe(false);
+            onOpen();
+          }}
+        >
+          {/* A new line appears from left to right, as if a pen wrote it. */}
+          <motion.span
+            className="written"
+            initial={settled ? { clipPath: "inset(0 100% 0 0)" } : false}
+            animate={{ clipPath: "inset(0 0% 0 0)" }}
+            transition={{ duration: 0.6, ease: [0.3, 0, 0.3, 1] }}
+          >
+            {wish.title}
+          </motion.span>
+          <motion.span
+            className="written num"
+            initial={settled ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.5, duration: 0.25 }}
+          >
+            {euros(wish.priceCents)}
+          </motion.span>
+          {note && (
+            <span className="pencil" data-tone="action">
+              {note}
+            </span>
+          )}
+        </button>
+        <motion.button
+          type="button"
+          className="line-delete"
+          style={{ width: reveal }}
+          aria-label={`Borrar ${wish.title}`}
+          tabIndex={open ? 0 : -1}
+          onClick={onRemove}
+        >
+          <Trash size={22} />
+        </motion.button>
+      </motion.div>
+    </motion.li>
+  );
+}
+
+/** The line that stays for a few seconds where a wish was deleted. */
+function GoneRow({ onUndo }: { onUndo: () => void }) {
+  return (
+    <motion.li
+      className="line line-gone"
+      initial={{ height: 0 }}
+      animate={{ height: 38 }}
+      exit={{ height: 0 }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      style={{ overflowY: "clip" }}
+    >
+      <span className="pencil" role="status">
+        Regalo borrado
+      </span>
+      <button type="button" className="penlink" onClick={onUndo}>
+        Deshacer
+      </button>
+    </motion.li>
+  );
+}
+
 export function Letter({
   name,
   wishes,
@@ -48,6 +223,9 @@ export function Letter({
   maxPriceCents,
   onNew,
   onOpen,
+  onRemove,
+  gone,
+  onUndo,
   onSeal,
   onFlown,
 }: {
@@ -58,12 +236,31 @@ export function Letter({
   /** The person wants to add a wish. */
   onNew: () => void;
   onOpen: (wish: WishView) => void;
+  onRemove: (wish: WishView) => void;
+  /** Where a wish was just deleted. A line there offers to put it back. */
+  gone: { index: number } | null;
+  onUndo: () => void;
   /** The seal is set on the envelope: save the letter as sent. */
   onSeal: () => void;
   /** The envelope reached the star: show the next scene. */
   onFlown: () => void;
 }) {
   const settled = useSettled();
+  // The wish that shows its bin. Only one at a time.
+  const [swiped, setSwiped] = useState<string | null>(null);
+  // Once on each device, the first wish moves a little: it shows that a swipe deletes.
+  const [hintSwipe, setHintSwipe] = useState(false);
+  const hasWishes = wishes.length > 0;
+  useEffect(() => {
+    if (!hasWishes) return;
+    try {
+      if (window.localStorage.getItem("amigo:pista-borrar")) return;
+      window.localStorage.setItem("amigo:pista-borrar", "1");
+      setHintSwipe(true);
+    } catch {
+      // Private mode: no hint.
+    }
+  }, [hasWishes]);
   const missing = MIN_GIFTS - ready;
   const gold = wishes.filter((w) => w.status === "ok").length;
 
@@ -90,58 +287,24 @@ export function Letter({
 
           <ol>
             <AnimatePresence initial={false}>
-              {rows.map(({ wish, key }) => {
-                const note = noteFor(wish, maxPriceCents);
-                return (
-                  <motion.li
-                    key={key}
-                    className="line"
-                    data-wish={wish.id}
-                    layout="position"
-                    exit={{ height: 0 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    style={{ overflowY: "clip" }}
-                  >
-                    <AnimatePresence initial={false}>
-                      {wish.status === "ok" && (
-                        <motion.span
-                          className="sticker"
-                          initial={settled ? { scale: 0, rotate: -90 } : false}
-                          animate={{ scale: 1, rotate: 0 }}
-                          exit={{ scale: 0 }}
-                          transition={{ type: "spring", stiffness: 380, damping: 14, delay: settled ? 0.5 : 0 }}
-                        >
-                          <WishStar size={26} />
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
-                    <button type="button" className="line-main" onClick={() => onOpen(wish)}>
-                      {/* A new line appears from left to right, as if a pen wrote it. */}
-                      <motion.span
-                        className="written"
-                        initial={settled ? { clipPath: "inset(0 100% 0 0)" } : false}
-                        animate={{ clipPath: "inset(0 0% 0 0)" }}
-                        transition={{ duration: 0.6, ease: [0.3, 0, 0.3, 1] }}
-                      >
-                        {wish.title}
-                      </motion.span>
-                      <motion.span
-                        className="written num"
-                        initial={settled ? { opacity: 0 } : false}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 0.5, duration: 0.25 }}
-                      >
-                        {euros(wish.priceCents)}
-                      </motion.span>
-                      {note && (
-                        <span className="pencil" data-tone="action">
-                          {note}
-                        </span>
-                      )}
-                    </button>
-                  </motion.li>
-                );
-              })}
+              {rows.flatMap(({ wish, key }, index) => [
+                gone?.index === index ? <GoneRow key="gone" onUndo={onUndo} /> : null,
+                <WishRow
+                  key={key}
+                  wish={wish}
+                  note={noteFor(wish, maxPriceCents)}
+                  settled={settled}
+                  open={swiped === wish.id}
+                  hint={hintSwipe && index === 0}
+                  onOpen={() => onOpen(wish)}
+                  onSwipe={(open) => setSwiped(open ? wish.id : null)}
+                  onRemove={() => {
+                    setSwiped(null);
+                    onRemove(wish);
+                  }}
+                />,
+              ])}
+              {gone && gone.index >= rows.length && <GoneRow key="gone" onUndo={onUndo} />}
             </AnimatePresence>
           </ol>
 
@@ -545,11 +708,11 @@ export function WishFlow({
                     <div className="note-actions">
                       <span />
                       {step === "shop" ? (
-                        <SealSmall type="submit" icon={<Check size={24} />}>
-                          Añadir a la carta
+                        <SealSmall type="submit" icon={<Check size={20} />}>
+                          Añadir
                         </SealSmall>
                       ) : (
-                        <SealSmall type="submit" icon={<ArrowRight size={24} />}>
+                        <SealSmall type="submit" icon={<ArrowRight size={20} />}>
                           Siguiente
                         </SealSmall>
                       )}
@@ -726,10 +889,11 @@ export function ShopNote({
           </p>
 
           <div className="note-actions">
-            <button type="button" className="penlink" data-tone="danger" onClick={() => onRemove(shown)}>
-              Tachar de la carta
+            <button type="button" className="quiet" onClick={() => onRemove(shown)}>
+              <Trash size={18} />
+              Borrar
             </button>
-            <SealSmall type="submit" icon={<Check size={24} />}>
+            <SealSmall type="submit" icon={<Check size={20} />}>
               Guardar
             </SealSmall>
           </div>
