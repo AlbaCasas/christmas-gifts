@@ -2,7 +2,7 @@
 
 A gift exchange for a family, as one animated night of Reyes.
 
-- Each person opens a personal link and writes a letter to the Kings: what they want and the price. Then they add the shop link and the shipping time for each gift.
+- Each person opens a personal link and writes a letter to the Kings: what they want and the price. Where to buy each gift is optional: a shop in the street, a link to a web shop with its shipping time, or nothing.
 - The admin adds the people, sets each budget, and starts the draw.
 - The draw gives each person 2 or 3 gifts from their letter. It tells each buyer what to buy. No buyer goes over budget.
 - Children write a letter and receive gifts. They do not buy and they have no budget.
@@ -65,14 +65,14 @@ Then it tries to do these things, in this order:
 3. Give each person gifts from different buyers.
 4. Stay random.
 
-A gift goes into the draw only if it has a shop link and arrives before Reyes. A gift above the price limit goes in only if the person has fewer than 3 gifts within the limit.
+A gift goes into the draw when it has a name and a price. A gift from a web shop goes in only if it arrives before Reyes. A gift above the price limit goes in only if the person has fewer than 3 gifts within the limit.
 
 If the draw is not possible, the admin page says why. For example: a person has fewer than 2 valid gifts, or the total budget is too small.
 
 ## Dates
 
 - A gift must arrive the day before Reyes.
-- The last day to buy a gift is that day minus its shipping time.
+- The last day to buy a gift is that day minus its shipping time. A gift with no web shop has no shipping time.
 - A gift is late when fewer than 2 days remain before its last day to buy.
 - All dates use the `Europe/Madrid` time zone.
 

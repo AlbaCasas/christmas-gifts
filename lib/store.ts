@@ -17,8 +17,11 @@ export type Gift = {
   personId: string;
   title: string;
   priceCents: number;
+  /** A link to a web shop, with the time the shop takes to deliver. */
   url: string | null;
   shippingDays: number | null;
+  /** The name of a shop in the street. A gift can also have no shop at all. */
+  place: string | null;
   buyerId: string | null;
   bought: boolean;
 };
@@ -46,6 +49,7 @@ const toGift = (r: Row): Gift => ({
   priceCents: Number(r.price_cents),
   url: (r.url as string | null) ?? null,
   shippingDays: r.shipping_days === null || r.shipping_days === undefined ? null : Number(r.shipping_days),
+  place: (r.place as string | null) ?? null,
   buyerId: (r.buyer_id as string | null) ?? null,
   bought: Boolean(r.bought),
 });
@@ -118,12 +122,20 @@ export async function createGift(personId: string, title: string, priceCents: nu
   return id;
 }
 
-export async function setGiftShop(personId: string, giftId: string, url: string, shippingDays: number): Promise<void> {
-  await sql(`UPDATE gifts SET url = $3, shipping_days = $4 WHERE id = $1 AND person_id = $2`, [
+/** Where to buy a gift: a web shop (link and delivery time), a shop in the street (its name), or nothing. */
+export async function setGiftShop(
+  personId: string,
+  giftId: string,
+  url: string | null,
+  shippingDays: number | null,
+  place: string | null = null,
+): Promise<void> {
+  await sql(`UPDATE gifts SET url = $3, shipping_days = $4, place = $5 WHERE id = $1 AND person_id = $2`, [
     giftId,
     personId,
     url,
-    shippingDays,
+    url ? shippingDays : null,
+    url ? null : place,
   ]);
 }
 

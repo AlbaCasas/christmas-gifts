@@ -181,6 +181,18 @@ a {
   pointer-events: none;
 }
 
+/*
+ * The sky and the two canvases keep the largest height of the screen. A phone
+ * browser hides its bars during a scroll: these layers must not change size then.
+ */
+.scene-sky,
+.scene-canvas,
+.fx-canvas {
+  bottom: auto;
+  height: 100vh;
+  height: 100lvh;
+}
+
 /* The only gradient of the app: the sky is a little lighter near the ground. */
 .scene-sky {
   z-index: 0;
@@ -207,7 +219,7 @@ a {
   right: max(6vw, calc(50% - 262px));
   width: 104px;
   height: 133px;
-  transform: translate(calc(var(--px, 0) * -8px), calc(var(--sy, 0) * -0.06px + var(--py, 0) * -6px));
+  transform: translate(calc(var(--px, 0) * -8px), calc(var(--py, 0) * -6px));
   transition: transform 0.5s var(--ease);
 }
 

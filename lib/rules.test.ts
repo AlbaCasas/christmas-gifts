@@ -66,19 +66,21 @@ test("the automatic price limit shares the adult budget between all gifts", () =
   assert.equal(autoMaxPrice([]), 0);
 });
 
-test("gift status: incomplete, late, pricey, ok", () => {
+test("gift status: late, pricey, ok", () => {
   const ctx = { reyes: REYES, today: "2026-12-03", maxPriceCents: 4000 };
-  assert.equal(giftStatus({ priceCents: 3000, shippingDays: null, url: null }, ctx), "incomplete");
+  // A gift with no shop, or with a shop in the street, is ready.
+  assert.equal(giftStatus({ priceCents: 3000, shippingDays: null, url: null }, ctx), "ok");
+  assert.equal(giftStatus({ priceCents: 9000, shippingDays: null, url: null }, ctx), "pricey");
   assert.equal(giftStatus({ priceCents: 3000, shippingDays: 35, url: "https://a.es" }, ctx), "late");
   assert.equal(giftStatus({ priceCents: 9000, shippingDays: 7, url: "https://a.es" }, ctx), "pricey");
   assert.equal(giftStatus({ priceCents: 4000, shippingDays: 7, url: "https://a.es" }, ctx), "ok");
 });
 
 test("the draw pool takes pricey gifts only to reach 3", () => {
-  const g = (priceCents: number, status: "ok" | "pricey" | "late" | "incomplete") => ({ priceCents, status });
+  const g = (priceCents: number, status: "ok" | "pricey" | "late") => ({ priceCents, status });
   const four = [g(10, "ok"), g(20, "ok"), g(30, "ok"), g(90, "pricey")];
   assert.deepEqual(drawPool(four).map((x) => x.priceCents), [10, 20, 30]);
-  const mixed = [g(10, "ok"), g(95, "pricey"), g(60, "pricey"), g(5, "late"), g(7, "incomplete")];
+  const mixed = [g(10, "ok"), g(95, "pricey"), g(60, "pricey"), g(5, "late")];
   assert.deepEqual(drawPool(mixed).map((x) => x.priceCents), [10, 60, 95]);
 });
 

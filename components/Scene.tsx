@@ -52,24 +52,18 @@ export function Scene({
 }) {
   const clamped = Math.min(1, Math.max(0, progress));
 
-  // The star moves a little less than the page when it scrolls, and the scene
-  // leans toward the mouse. Both are small: the goal is depth, not a show.
+  // On a computer the scene leans a little toward the mouse. On a phone nothing
+  // moves with the scroll: the night stays still behind the page.
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const root = document.documentElement;
-    const onScroll = () => root.style.setProperty("--sy", String(window.scrollY));
     const onPointer = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       root.style.setProperty("--px", String((event.clientX / window.innerWidth - 0.5) * 2));
       root.style.setProperty("--py", String((event.clientY / window.innerHeight - 0.5) * 2));
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("pointermove", onPointer, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("pointermove", onPointer);
-    };
+    return () => window.removeEventListener("pointermove", onPointer);
   }, []);
 
   return (

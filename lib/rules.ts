@@ -8,11 +8,10 @@ import { BUY_MARGIN_DAYS, MAX_GIFTS, TIME_ZONE } from "./config.ts";
 export type Day = string;
 
 /**
- * incomplete: the shop link or the shipping time is missing.
  * late: it does not arrive before Reyes.
  * pricey: it costs more than the limit for one gift.
  */
-export type GiftStatus = "ok" | "pricey" | "late" | "incomplete";
+export type GiftStatus = "ok" | "pricey" | "late";
 
 export function addDays(day: Day, n: number): Day {
   const [y, m, d] = day.split("-").map(Number);
@@ -63,8 +62,8 @@ export function giftStatus(
   gift: { priceCents: number; shippingDays: number | null; url: string | null },
   ctx: { reyes: Day; today: Day; maxPriceCents: number },
 ): GiftStatus {
-  if (!gift.url || gift.shippingDays === null) return "incomplete";
-  if (isLate(ctx.reyes, gift.shippingDays, ctx.today)) return "late";
+  // Only a web shop can be late. A shop in the street has the gift today.
+  if (gift.url && gift.shippingDays !== null && isLate(ctx.reyes, gift.shippingDays, ctx.today)) return "late";
   if (gift.priceCents > ctx.maxPriceCents) return "pricey";
   return "ok";
 }
@@ -77,7 +76,7 @@ export function daysUntil(reyes: Day, today: Day): number {
 
 /**
  * Gifts of one person that go into the draw.
- * Late and incomplete gifts never go in. Gifts above the price limit go in only
+ * Late gifts never go in. Gifts above the price limit go in only
  * when the person has fewer than MAX_GIFTS gifts within the limit, cheapest first.
  */
 export function drawPool<T extends { priceCents: number; status: GiftStatus }>(gifts: T[]): T[] {

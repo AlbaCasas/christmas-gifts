@@ -41,9 +41,19 @@ export function SceneCanvas() {
     let nextShooting = rand(4, 9);
 
     function resize() {
+      // The canvases have a fixed size in CSS (the largest height of the screen).
+      const w = back!.clientWidth || window.innerWidth;
+      const h = back!.clientHeight || window.innerHeight;
+      // A phone browser hides its bars during a scroll, and that changes the
+      // height a little many times. It is not a new screen: keep every star where it is.
+      if (w === width && Math.abs(h - height) < 160) return;
+      const first = width === 0 || height === 0;
+      const scaleX = first ? 1 : w / width;
+      const scaleY = first ? 1 : h / height;
+      width = w;
+      height = h;
+
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
       for (const canvas of [back!, front!]) {
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
@@ -51,15 +61,23 @@ export function SceneCanvas() {
       bc!.setTransform(dpr, 0, 0, dpr, 0, 0);
       fc!.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const area = width * height;
-      stars = Array.from({ length: Math.min(90, Math.round(area / 9000)) }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height * 0.66,
-        r: rand(0.5, 1.2),
-        phase: rand(0, Math.PI * 2),
-        speed: rand(0.3, 1.2),
-      }));
-      flakes = Array.from({ length: Math.min(46, Math.round(area / 16000)) }, () => makeFlake(true));
+      if (first) {
+        const area = width * height;
+        stars = Array.from({ length: Math.min(90, Math.round(area / 9000)) }, () => ({
+          x: Math.random() * width,
+          y: Math.random() * height * 0.66,
+          r: rand(0.5, 1.2),
+          phase: rand(0, Math.PI * 2),
+          speed: rand(0.3, 1.2),
+        }));
+        flakes = Array.from({ length: Math.min(46, Math.round(area / 16000)) }, () => makeFlake(true));
+      } else {
+        // A real change, such as a turned phone: the sky stretches, it does not start again.
+        for (const item of [...stars, ...flakes]) {
+          item.x *= scaleX;
+          item.y *= scaleY;
+        }
+      }
       if (still) drawStill();
     }
 

@@ -38,12 +38,32 @@ async function writer(token: string): Promise<Writer> {
  * Adds a wish. The shop link and the shipping time are optional here:
  * the person can add them later with `setShop`.
  */
+/** The name of a shop in the street, cleaned. Null when there is none. */
+function cleanPlace(place: string | null | undefined): string | null {
+  const text = (place ?? "").trim().replace(/\s+/g, " ").slice(0, 60);
+  return text === "" ? null : text;
+}
+
+/** Checks a link to a web shop and its delivery time. */
+function webShop(link: string, shippingDays: number | null | undefined): { url: string; days: number } | string {
+  const url = parseLink(link);
+  if (!url) return "Ese enlace no parece de una tienda. Cópialo de la página del producto.";
+  const days = SHIPPING_OPTIONS.find((o) => o.days === shippingDays)?.days;
+  if (days === undefined) return "Elige cuánto tarda en llegar.";
+  return { url, days };
+}
+
+/**
+ * A wish needs a name and a price. Where to buy it is optional: a link to a
+ * web shop with its delivery time, or the name of a shop in the street.
+ */
 export async function addWish(
   token: string,
   title: string,
   price: string,
   link?: string,
   shippingDays?: number,
+  place?: string,
 ): Promise<Result> {
   const who = await writer(token);
   if (who.error !== null) return fail(who.error);
@@ -57,32 +77,40 @@ export async function addWish(
 
   let shop: { url: string; days: number } | null = null;
   if (link !== undefined && link.trim() !== "") {
-    const url = parseLink(link);
-    if (!url) return fail("Ese enlace no parece de una tienda. Cópialo de la página del producto.");
-    const days = SHIPPING_OPTIONS.find((o) => o.days === shippingDays)?.days;
-    if (days === undefined) return fail("Elige cuánto tarda en llegar.");
-    shop = { url, days };
+    const checked = webShop(link, shippingDays);
+    if (typeof checked === "string") return fail(checked);
+    shop = checked;
   }
+  const street = shop ? null : cleanPlace(place);
 
   if ((await store.listGiftsOf(who.person.id)).length >= MAX_WISHES) {
     return fail(`La carta admite ${MAX_WISHES} regalos. Quita uno para añadir otro.`);
   }
 
   const giftId = await store.createGift(who.person.id, name, cents);
-  if (shop) await store.setGiftShop(who.person.id, giftId, shop.url, shop.days);
+  if (shop || street) await store.setGiftShop(who.person.id, giftId, shop?.url ?? null, shop?.days ?? null, street);
   return done();
 }
 
-export async function setShop(token: string, giftId: string, link: string, shippingDays: number): Promise<Result> {
+/** Changes where to buy a wish. With no link and no place, the buyer decides. */
+export async function setShop(
+  token: string,
+  giftId: string,
+  link: string | null,
+  shippingDays: number | null,
+  place: string | null,
+): Promise<Result> {
   const who = await writer(token);
   if (who.error !== null) return fail(who.error);
   if (who.drawn) return fail("El reparto ya está hecho. La carta está cerrada.");
 
-  const url = parseLink(link);
-  if (!url) return fail("Ese enlace no parece de una tienda. Cópialo de la página del producto.");
-  if (!SHIPPING_OPTIONS.some((o) => o.days === shippingDays)) return fail("Elige cuánto tarda en llegar.");
-
-  await store.setGiftShop(who.person.id, giftId, url, shippingDays);
+  if (link !== null && link.trim() !== "") {
+    const checked = webShop(link, shippingDays);
+    if (typeof checked === "string") return fail(checked);
+    await store.setGiftShop(who.person.id, giftId, checked.url, checked.days, null);
+  } else {
+    await store.setGiftShop(who.person.id, giftId, null, null, cleanPlace(place));
+  }
   return done();
 }
 

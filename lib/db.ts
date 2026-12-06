@@ -44,6 +44,8 @@ const SCHEMA = [
      drawn_at TEXT
    )`,
   `INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
+  // Added after the first version. A database that already has data keeps it.
+  `ALTER TABLE gifts ADD COLUMN IF NOT EXISTS place TEXT`,
 ];
 
 /**

@@ -42,6 +42,8 @@ export type WishView = {
   url: string | null;
   shop: string;
   shippingDays: number | null;
+  /** The name of a shop in the street. */
+  place: string | null;
   status: GiftStatus;
 };
 
@@ -51,6 +53,8 @@ export type ErrandView = {
   priceCents: number;
   url: string | null;
   shop: string;
+  /** The name of a shop in the street. */
+  place: string | null;
   ownerName: string;
   buyBy: Day;
   /** soon: 3 days or fewer. overdue: the last day to buy has passed. */
@@ -82,6 +86,7 @@ function toWish(gift: Gift, rules: Rules): WishView {
     url: gift.url,
     shop: gift.url ? shopName(gift.url) : "",
     shippingDays: gift.shippingDays,
+    place: gift.place,
     status: giftStatus(gift, rules),
   };
 }
@@ -117,6 +122,7 @@ export async function loadJourney(token: string): Promise<JourneyData | null> {
           priceCents: e.priceCents,
           url: e.url,
           shop: e.url ? shopName(e.url) : "",
+          place: e.place,
           ownerName: e.ownerName,
           buyBy: lastDay,
           urgency,

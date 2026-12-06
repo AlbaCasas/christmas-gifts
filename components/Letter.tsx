@@ -7,8 +7,9 @@
  * A wish that is ready shows a gold star and nothing else. A wish that
  * needs something says so in one short line, and a tap opens it.
  *
- * To add a wish, the person answers one question at a time on a small note:
- * what, how much, where, how long. Nothing else is on screen.
+ * To add a wish, the person answers one question at a time on a small note.
+ * A name and a price are enough. "Where to buy it" has three easy answers:
+ * a shop in the street, the internet, or "I do not know".
  */
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -24,8 +25,6 @@ import { HoldToSend } from "./Rituals";
 /** What a wish still needs, in one short line. A wish that is ready needs no words. */
 function noteFor(wish: WishView, maxPriceCents: number): string | null {
   switch (wish.status) {
-    case "incomplete":
-      return "Toca para decir dónde lo venden";
     case "late":
       return "No llega a tiempo. Toca aquí";
     case "pricey":
@@ -189,51 +188,42 @@ export function Letter({
 
 // ---------- One question at a time ----------
 
-type Step = "what" | "price" | "where" | "when";
-const QUESTIONS: Record<Step, string> = {
-  what: "¿Qué te gustaría?",
-  price: "¿Cuánto cuesta?",
-  where: "¿Dónde lo venden?",
-  when: "¿Cuánto tarda en llegar?",
-};
-const BEFORE: Record<Step, Step | null> = { what: null, price: "what", where: "price", when: "where" };
-const BAD_LINK = "Ese enlace no parece de una tienda. Cópialo de la página del producto.";
+type Option<T> = { value: T; label: string; note?: string; dim?: boolean };
 
-/** How long the gift takes to arrive: a short list, one tick. */
-function Choices({
-  reyes,
-  today,
-  days,
+/** A short list with a box to tick. One tap answers the question. */
+function Pick<T extends string | number>({
+  label,
+  options,
+  value,
   onPick,
 }: {
-  reyes: Day;
-  today: Day;
-  days: number | null;
-  onPick: (days: number) => void;
+  label: string;
+  options: Option<T>[];
+  value: T | null;
+  onPick: (value: T) => void;
 }) {
   return (
-    <div className="choices" role="radiogroup" aria-label={QUESTIONS.when}>
-      {SHIPPING_OPTIONS.map((option) => {
-        const tooLate = isLate(reyes, option.days, today);
-        const on = days === option.days;
+    <div className="choices" role="radiogroup" aria-label={label}>
+      {options.map((option) => {
+        const on = value === option.value;
         return (
           <button
-            key={option.days}
+            key={String(option.value)}
             type="button"
             className="choice"
             role="radio"
             aria-checked={on}
             data-on={on}
-            data-late={tooLate}
+            data-late={option.dim}
             onClick={() => {
               buzz(10);
               sound.tick();
-              onPick(option.days);
+              onPick(option.value);
             }}
           >
             <TickBox className="tick" />
             <span>{option.label}</span>
-            {tooLate && <small>no llega</small>}
+            {option.note && <small>{option.note}</small>}
           </button>
         );
       })}
@@ -241,7 +231,45 @@ function Choices({
   );
 }
 
-/** A new wish, in four small questions. The third and fourth can wait. */
+/** Where a gift can be bought. "any" means the buyer decides. */
+type Where = "shop" | "web" | "any";
+const WHERE: Option<Where>[] = [
+  { value: "shop", label: "En una tienda" },
+  { value: "web", label: "En internet" },
+  { value: "any", label: "No lo sé" },
+];
+
+const shipping = (reyes: Day, today: Day): Option<number>[] =>
+  SHIPPING_OPTIONS.map((option) => {
+    const late = isLate(reyes, option.days, today);
+    return { value: option.days, label: option.label, note: late ? "no llega" : undefined, dim: late };
+  });
+
+const STEPS = ["what", "price", "where", "shop", "link", "when"] as const;
+type Step = (typeof STEPS)[number];
+const QUESTIONS: Record<Step, string> = {
+  what: "¿Qué te gustaría?",
+  price: "¿Cuánto cuesta?",
+  where: "¿Dónde se puede comprar?",
+  shop: "¿En qué tienda?",
+  link: "Pega aquí el enlace",
+  when: "¿Cuánto tarda en llegar?",
+};
+const BEFORE: Record<Step, Step | null> = {
+  what: null,
+  price: "what",
+  where: "price",
+  shop: "where",
+  link: "where",
+  when: "link",
+};
+const BAD_LINK = "Ese enlace no parece de una tienda. Cópialo de la página del producto.";
+const NO_SHOP = "Escribe el nombre de la tienda.";
+
+/**
+ * A new wish. What and how much are the only questions that everybody answers.
+ * Then one tap says where to buy it, and only "internet" asks for more.
+ */
 export function WishFlow({
   open,
   reyes,
@@ -255,17 +283,20 @@ export function WishFlow({
   today: Day;
   maxPriceCents: number;
   onClose: () => void;
-  onDone: (title: string, price: string, link?: string, days?: number) => void;
+  onDone: (title: string, price: string, link?: string, days?: number, place?: string) => void;
 }) {
   const [step, setStep] = useState<Step>("what");
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
+  const [where, setWhere] = useState<Where | null>(null);
+  const [place, setPlace] = useState("");
   const [link, setLink] = useState("");
   const [days, setDays] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canPaste, setCanPaste] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  const finishing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // A tick shows for a moment before the note moves on.
+  const moving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The questions move like a strip of film: forward to the left, back to the right.
   const [dir, setDir] = useState(1);
   // The note takes the height of the question it shows.
@@ -285,12 +316,14 @@ export function WishFlow({
     setPaneHeight(null);
     setTitle("");
     setPrice("");
+    setWhere(null);
+    setPlace("");
     setLink("");
     setDays(null);
     setError(null);
     setCanPaste(typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function");
     // A note that closes takes its last answer with it.
-    return () => clearTimeout(finishing.current);
+    return () => clearTimeout(moving.current);
   }, [open]);
 
   // Each question starts with the cursor on its line.
@@ -302,10 +335,12 @@ export function WishFlow({
   const over = cents !== null && maxPriceCents > 0 && cents > maxPriceCents;
 
   function go(next: Step) {
+    clearTimeout(moving.current);
+    moving.current = undefined;
     buzz(6);
     setError(null);
     setDays(null);
-    setDir(BEFORE[step] === next ? -1 : 1);
+    setDir(STEPS.indexOf(next) > STEPS.indexOf(step) ? 1 : -1);
     setStep(next);
   }
 
@@ -319,17 +354,32 @@ export function WishFlow({
       if (cents === null || cents <= 0) return setError("Escribe el precio en euros. Por ejemplo: 25");
       return go("where");
     }
-    if (step === "where") {
+    if (step === "shop") {
+      if (place.trim().length < 2) return setError(NO_SHOP);
+      return onDone(title, price, undefined, undefined, place);
+    }
+    if (step === "link") {
       if (!parseLink(link)) return setError(BAD_LINK);
       return go("when");
     }
   }
 
+  /** One tap. "No lo sé" is a good answer: the wish goes to the letter as it is. */
+  function pickWhere(picked: Where) {
+    if (moving.current) return;
+    setWhere(picked);
+    moving.current = setTimeout(() => {
+      moving.current = undefined;
+      if (picked === "any") onDone(title, price);
+      else go(picked === "shop" ? "shop" : "link");
+    }, 380);
+  }
+
   /** The last answer: the tick draws itself, then the wish goes to the letter. */
-  function pick(picked: number) {
-    if (days !== null) return;
+  function pickDays(picked: number) {
+    if (moving.current) return;
     setDays(picked);
-    finishing.current = setTimeout(() => onDone(title, price, link, picked), 480);
+    moving.current = setTimeout(() => onDone(title, price, link, picked), 480);
   }
 
   async function paste() {
@@ -345,11 +395,16 @@ export function WishFlow({
   }
 
   const before = BEFORE[step];
+  const typed = step === "what" || step === "price" || step === "shop" || step === "link";
   const hint = error
     ? error
-    : step === "price" && over
-      ? `El máximo por regalo es ${euros(maxPriceCents)}. Puedes añadirlo igual.`
-      : " ";
+    : step === "price"
+      ? over
+        ? `El máximo por regalo es ${euros(maxPriceCents)}. Puedes añadirlo igual.`
+        : "Más o menos. No hace falta que sea exacto."
+      : step === "link"
+        ? "Abre la página del regalo, copia su dirección y pégala aquí."
+        : " ";
 
   return (
     <Note
@@ -429,7 +484,27 @@ export function WishFlow({
                   </div>
                 )}
 
-                {step === "where" && (
+                {step === "where" && <Pick label={QUESTIONS.where} options={WHERE} value={where} onPick={pickWhere} />}
+
+                {step === "shop" && (
+                  <input
+                    ref={field}
+                    id="wish-shop"
+                    className="hand-input"
+                    value={place}
+                    onChange={(e) => {
+                      setPlace(e.target.value);
+                      setError(null);
+                    }}
+                    placeholder="Zara, El Corte Inglés…"
+                    aria-label={QUESTIONS.shop}
+                    maxLength={60}
+                    enterKeyHint="done"
+                    autoComplete="off"
+                  />
+                )}
+
+                {step === "link" && (
                   <div className="field-row">
                     <input
                       ref={field}
@@ -440,7 +515,7 @@ export function WishFlow({
                         setLink(e.target.value);
                         setError(null);
                       }}
-                      placeholder="Pega aquí el enlace"
+                      placeholder="https://…"
                       aria-label="Enlace de la tienda"
                       inputMode="url"
                       autoCapitalize="none"
@@ -457,25 +532,27 @@ export function WishFlow({
                   </div>
                 )}
 
-                {step === "when" && <Choices reyes={reyes} today={today} days={days} onPick={pick} />}
+                {step === "when" && (
+                  <Pick label={QUESTIONS.when} options={shipping(reyes, today)} value={days} onPick={pickDays} />
+                )}
 
-                {/* The last question answers itself with one tap. The others need "Siguiente". */}
-                {step !== "when" && (
+                {/* A question with a list answers itself with one tap. The others need the red dot. */}
+                {typed && (
                   <>
                     <p className="pencil" role="status" data-tone={error ? "brick" : undefined}>
                       {hint}
                     </p>
                     <div className="note-actions">
-                      {step === "where" ? (
-                        <button type="button" className="penlink" onClick={() => onDone(title, price)}>
-                          Lo pongo luego
-                        </button>
+                      <span />
+                      {step === "shop" ? (
+                        <SealSmall type="submit" icon={<Check size={24} />}>
+                          Añadir a la carta
+                        </SealSmall>
                       ) : (
-                        <span />
+                        <SealSmall type="submit" icon={<ArrowRight size={24} />}>
+                          Siguiente
+                        </SealSmall>
                       )}
-                      <SealSmall type="submit" icon={<ArrowRight size={24} />}>
-                        Siguiente
-                      </SealSmall>
                     </div>
                   </>
                 )}
@@ -503,9 +580,11 @@ export function ShopNote({
   today: Day;
   locked: boolean;
   onClose: () => void;
-  onSave: (wish: WishView, link: string, days: number) => void;
+  onSave: (wish: WishView, link: string | null, days: number | null, place: string | null) => void;
   onRemove: (wish: WishView) => void;
 }) {
+  const [where, setWhere] = useState<Where>("any");
+  const [place, setPlace] = useState("");
   const [link, setLink] = useState("");
   const [days, setDays] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -516,6 +595,8 @@ export function ShopNote({
   useEffect(() => {
     if (!wish) return;
     setShown(wish);
+    setWhere(wish.url ? "web" : wish.place ? "shop" : "any");
+    setPlace(wish.place ?? "");
     setLink(wish.url ?? "");
     setDays(wish.shippingDays);
     setError(null);
@@ -537,15 +618,20 @@ export function ShopNote({
   function save(event: FormEvent) {
     event.preventDefault();
     if (!shown) return;
+    if (where === "any") return onSave(shown, null, null, null);
+    if (where === "shop") {
+      if (place.trim().length < 2) return setError(NO_SHOP);
+      return onSave(shown, null, null, place);
+    }
     if (!parseLink(link)) return setError(BAD_LINK);
     if (days === null) return setError("Marca cuánto tarda en llegar.");
-    onSave(shown, link, days);
+    onSave(shown, link, days, null);
   }
 
   const linkOk = parseLink(link) !== null;
   const status: { text: string; tone?: "brick" | "pine" } = error
     ? { text: error, tone: "brick" }
-    : days === null
+    : where !== "web" || days === null
       ? { text: " " }
       : isLate(reyes, days, today)
         ? { text: "No llega antes de Reyes. Prueba con otra tienda.", tone: "brick" }
@@ -553,60 +639,87 @@ export function ShopNote({
 
   return (
     <Note open={wish !== null} title={shown ? `${shown.title}, ${euros(shown.priceCents)}` : ""} onClose={onClose}>
-      {shown && locked && <p className="pencil">{shown.shop || "Sin tienda"}</p>}
+      {shown && locked && (
+        <p className="pencil">{shown.url ? shown.shop : shown.place ? `En ${shown.place}` : "Donde quieran los Reyes"}</p>
+      )}
       {shown && !locked && (
         <form onSubmit={save} noValidate>
-          <label className="note-question" htmlFor="wish-link">
-            {QUESTIONS.where}
-          </label>
-          <div className="field-row">
-            <input
-              id="wish-link"
-              className="hand-input"
-              value={link}
-              onChange={(e) => {
-                setLink(e.target.value);
-                setError(null);
-              }}
-              placeholder="Pega aquí el enlace"
-              inputMode="url"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              autoComplete="off"
-            />
-            {canPaste && link === "" && (
-              <button type="button" className="penlink" onClick={paste}>
-                Pegar
-              </button>
-            )}
-          </div>
+          <span className="note-question">{QUESTIONS.where}</span>
+          <Pick
+            label={QUESTIONS.where}
+            options={WHERE}
+            value={where}
+            onPick={(picked) => {
+              setWhere(picked);
+              setError(null);
+            }}
+          />
 
-          {/* The second question appears when the first one has an answer. */}
-          <AnimatePresence initial={false}>
-            {(linkOk || days !== null) && (
-              <motion.fieldset
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-                style={{ overflow: "hidden" }}
-              >
-                <legend className="note-question" style={{ paddingTop: 8 }}>
-                  {QUESTIONS.when}
-                </legend>
-                <Choices
-                  reyes={reyes}
-                  today={today}
-                  days={days}
-                  onPick={(picked) => {
-                    setDays(picked);
+          {where === "shop" && (
+            <>
+              <label className="note-question" htmlFor="wish-shop" style={{ paddingTop: 8 }}>
+                {QUESTIONS.shop}
+              </label>
+              <input
+                id="wish-shop"
+                className="hand-input"
+                value={place}
+                onChange={(e) => {
+                  setPlace(e.target.value);
+                  setError(null);
+                }}
+                placeholder="Zara, El Corte Inglés…"
+                maxLength={60}
+                autoComplete="off"
+              />
+            </>
+          )}
+
+          {where === "web" && (
+            <>
+              <label className="note-question" htmlFor="wish-link" style={{ paddingTop: 8 }}>
+                {QUESTIONS.link}
+              </label>
+              <div className="field-row">
+                <input
+                  id="wish-link"
+                  className="hand-input"
+                  value={link}
+                  onChange={(e) => {
+                    setLink(e.target.value);
                     setError(null);
                   }}
+                  placeholder="https://…"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="off"
                 />
-              </motion.fieldset>
-            )}
-          </AnimatePresence>
+                {canPaste && link === "" && (
+                  <button type="button" className="penlink" onClick={paste}>
+                    Pegar
+                  </button>
+                )}
+              </div>
+              {(linkOk || days !== null) && (
+                <>
+                  <span className="note-question" style={{ paddingTop: 8 }}>
+                    {QUESTIONS.when}
+                  </span>
+                  <Pick
+                    label={QUESTIONS.when}
+                    options={shipping(reyes, today)}
+                    value={days}
+                    onPick={(picked) => {
+                      setDays(picked);
+                      setError(null);
+                    }}
+                  />
+                </>
+              )}
+            </>
+          )}
 
           <p className="pencil" role="status" data-tone={status.tone}>
             {status.text}

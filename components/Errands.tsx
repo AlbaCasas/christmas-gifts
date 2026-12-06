@@ -145,7 +145,7 @@ export function Errands({
                             Comprar
                           </a>
                         ) : (
-                          <span>Sin tienda</span>
+                          <span>{errand.place ? `En ${errand.place}` : "Donde quieras"}</span>
                         )}
                         <span>{errand.urgency === "overdue" ? "Cómpralo hoy" : `antes del ${shortDay(errand.buyBy)}`}</span>
                       </motion.p>

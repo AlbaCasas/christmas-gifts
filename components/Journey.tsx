@@ -29,7 +29,15 @@ type SceneName = "welcome" | "letter" | "sent" | "summons" | "errands" | "waitin
 
 type WishChange =
   | { kind: "add"; wish: WishView }
-  | { kind: "shop"; id: string; url: string; shop: string; shippingDays: number; status: WishView["status"] }
+  | {
+      kind: "shop";
+      id: string;
+      url: string | null;
+      shop: string;
+      shippingDays: number | null;
+      place: string | null;
+      status: WishView["status"];
+    }
   | { kind: "remove"; id: string };
 
 function applyWishChange(wishes: WishView[], change: WishChange): WishView[] {
@@ -39,7 +47,14 @@ function applyWishChange(wishes: WishView[], change: WishChange): WishView[] {
     case "shop":
       return wishes.map((w) =>
         w.id === change.id
-          ? { ...w, url: change.url, shop: change.shop, shippingDays: change.shippingDays, status: change.status }
+          ? {
+              ...w,
+              url: change.url,
+              shop: change.shop,
+              shippingDays: change.shippingDays,
+              place: change.place,
+              status: change.status,
+            }
           : w,
       );
     case "remove":
@@ -145,11 +160,12 @@ export function Journey({ data }: { data: JourneyData }) {
 
   // Actions. Each one shows its result at once and saves in the background.
 
-  function add(title: string, price: string, link?: string, days?: number) {
+  function add(title: string, price: string, link?: string, days?: number, place?: string) {
     const cents = parsePrice(price) ?? 0;
     const url = link ? parseLink(link) : null;
-    const complete = url !== null && days !== undefined;
-    const status = complete ? giftStatus({ priceCents: cents, shippingDays: days, url }, rules) : "incomplete";
+    const shippingDays = url && days !== undefined ? days : null;
+    const street = url ? null : place?.trim() || null;
+    const status = giftStatus({ priceCents: cents, shippingDays, url }, rules);
     setFlowOpen(false);
     setProblem(null);
     buzz(8);
@@ -171,19 +187,22 @@ export function Journey({ data }: { data: JourneyData }) {
           priceCents: cents,
           url,
           shop: url ? shopName(url) : "",
-          shippingDays: complete ? days : null,
+          shippingDays,
+          place: street,
           status,
         },
       });
-      const result = await addWish(token, title, price, complete ? link : undefined, complete ? days : undefined);
+      const result = await addWish(token, title, price, url ? link : undefined, shippingDays ?? undefined, street ?? undefined);
       if (!result.ok) setProblem(result.error);
     });
   }
 
-  function saveShop(wish: WishView, link: string, days: number) {
-    const url = parseLink(link);
-    if (!url) return;
-    const status = giftStatus({ priceCents: wish.priceCents, shippingDays: days, url }, rules);
+  function saveShop(wish: WishView, link: string | null, days: number | null, place: string | null) {
+    const url = link ? parseLink(link) : null;
+    if (link && !url) return;
+    const shippingDays = url ? days : null;
+    const street = url ? null : place?.trim() || null;
+    const status = giftStatus({ priceCents: wish.priceCents, shippingDays, url }, rules);
     setOpenWish(null);
     setProblem(null);
     if (wish.status !== "ok" && status === "ok") {
@@ -195,8 +214,8 @@ export function Journey({ data }: { data: JourneyData }) {
       }, 800);
     }
     startTransition(async () => {
-      changeWishes({ kind: "shop", id: wish.id, url, shop: shopName(url), shippingDays: days, status });
-      const result = await setShop(token, wish.id, link, days);
+      changeWishes({ kind: "shop", id: wish.id, url, shop: url ? shopName(url) : "", shippingDays, place: street, status });
+      const result = await setShop(token, wish.id, url ? link : null, shippingDays, street);
       if (!result.ok) setProblem(result.error);
     });
   }
