@@ -6,7 +6,7 @@
  */
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { closeAdminSession, isAdmin, isPassword, openAdminSession } from "@/lib/auth";
+import { closeAdminSession, hasPassword, isAdmin, isPassword, openAdminSession } from "@/lib/auth";
 import { MIN_GIFTS, SHIPPING_OPTIONS } from "@/lib/config";
 import { giftStatus, parseLink, parsePrice } from "@/lib/rules";
 import * as store from "@/lib/store";
@@ -126,6 +126,7 @@ export async function markBought(token: string, giftId: string, bought: boolean)
 // Admin actions. The cookie is the key.
 
 export async function adminLogin(_previous: Result | null, form: FormData): Promise<Result> {
+  if (!hasPassword()) return fail("Falta la contraseña. Añade ADMIN_PASSWORD en Vercel y vuelve a desplegar.");
   if (!isPassword(String(form.get("password") ?? ""))) return fail("Esa no es la contraseña.");
   await openAdminSession();
   return done();

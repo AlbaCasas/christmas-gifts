@@ -14,7 +14,7 @@ The interface is in Spanish. The code and its comments are in English.
 1. Put this folder in a GitHub repository.
 2. In Vercel, create a project from that repository. Keep the default settings.
 3. In the project, open **Storage**. Add a **Neon** Postgres database and connect it to the project. Vercel adds `DATABASE_URL` to the project.
-4. In **Settings > Environment Variables**, add `ADMIN_PASSWORD` with the password you want for `/admin`.
+4. In **Settings > Environment Variables**, add `ADMIN_PASSWORD` with the password you want for `/admin`. This is necessary: a deployed site has no default password, and `/admin` stays locked until you set one.
 5. Deploy the project again, so it reads the two variables.
 6. Open `https://your-domain/admin` and enter the password.
 

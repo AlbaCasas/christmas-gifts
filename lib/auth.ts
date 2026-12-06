@@ -2,8 +2,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
-/** Change the password here, or set ADMIN_PASSWORD in Vercel. */
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "reyes-magos";
+/**
+ * Set ADMIN_PASSWORD in Vercel. The code of this app is public, so a deployed
+ * site has no default password: without the variable, nobody can enter /admin.
+ * On your own computer the password is "reyes-magos".
+ */
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (process.env.VERCEL ? "" : "reyes-magos");
+
+/** False on a deployed site that has no ADMIN_PASSWORD yet. */
+export const hasPassword = (): boolean => ADMIN_PASSWORD.length > 0;
 
 const COOKIE = "amigo_admin";
 const SIXTY_DAYS = 60 * 60 * 24 * 60;
@@ -11,12 +18,12 @@ const SIXTY_DAYS = 60 * 60 * 24 * 60;
 const digest = (text: string) => createHash("sha256").update(`amigo-invisible:${text}`).digest();
 
 export function isPassword(candidate: string): boolean {
-  return timingSafeEqual(digest(candidate), digest(ADMIN_PASSWORD));
+  return hasPassword() && timingSafeEqual(digest(candidate), digest(ADMIN_PASSWORD));
 }
 
 export async function isAdmin(): Promise<boolean> {
   const value = (await cookies()).get(COOKIE)?.value;
-  if (!value) return false;
+  if (!value || !hasPassword()) return false;
   const expected = digest(ADMIN_PASSWORD).toString("hex");
   return value.length === expected.length && timingSafeEqual(Buffer.from(value), Buffer.from(expected));
 }
