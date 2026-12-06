@@ -14,11 +14,11 @@
  * a shop in the street, the internet, or "I do not know".
  */
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type PanInfo } from "motion/react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MIN_GIFTS, SHIPPING_OPTIONS, WISHLIST_GOAL } from "@/lib/config";
 import { buzz, sound } from "@/lib/fx";
-import { euros, longDay } from "@/lib/format";
-import { buyBy, isLate, parseLink, parsePrice, type Day } from "@/lib/rules";
+import { euros } from "@/lib/format";
+import { isLate, parseLink, parsePrice, type Day } from "@/lib/rules";
 import type { WishView } from "@/lib/view";
 import { Note, SealSmall, TickBox } from "./Controls";
 import { ArrowRight, Check, Plus, Trash, WishStar } from "./icons";
@@ -123,7 +123,8 @@ function WishRow({
       className="line"
       data-wish={wish.id}
       layout="position"
-      initial={false}
+      initial={settled ? { height: 0 } : false}
+      animate={{ height: "auto" }}
       exit={{ height: 0 }}
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
       style={{ overflowY: "clip" }}
@@ -281,9 +282,7 @@ export function Letter({
           className="paper"
           aria-label={`Tu carta. ${gold} de ${wishes.length} regalos listos.`}
         >
-          <h2 className="paper-title" style={{ fontSize: "clamp(22px, 6.4vw, 28px)" }}>
-            Queridos Reyes Magos:
-          </h2>
+          <h2 className="paper-title">Queridos Reyes Magos:</h2>
 
           <ol>
             <AnimatePresence initial={false}>
@@ -311,10 +310,10 @@ export function Letter({
           {/* The one thing to do on this sheet. */}
           <button type="button" className="add-line" data-hot={wishes.length === 0} onClick={onNew}>
             <span className="dot" aria-hidden="true">
-              <Plus size={20} />
+              <Plus size={16} />
             </span>
             <span className="written">{wishes.length === 0 ? "Escribe tu primer regalo" : "Añadir otro regalo"}</span>
-            {wishes.length < WISHLIST_GOAL && <span className="pencil">Pide {WISHLIST_GOAL} o más. Te traerán 2 o 3.</span>}
+            <span className="pencil">Pide {WISHLIST_GOAL} o más. Te traerán 2 o 3.</span>
           </button>
 
           <p className="signature">
@@ -410,13 +409,14 @@ const shipping = (reyes: Day, today: Day): Option<number>[] =>
 
 const STEPS = ["what", "price", "where", "shop", "link", "when"] as const;
 type Step = (typeof STEPS)[number];
+// Each title fits on one line of the note, on a small phone too.
 const QUESTIONS: Record<Step, string> = {
   what: "¿Qué te gustaría?",
   price: "¿Cuánto cuesta?",
-  where: "¿Dónde se puede comprar?",
+  where: "¿Dónde se compra?",
   shop: "¿En qué tienda?",
   link: "Pega aquí el enlace",
-  when: "¿Cuánto tarda en llegar?",
+  when: "¿Cuánto tarda?",
 };
 const BEFORE: Record<Step, Step | null> = {
   what: null,
@@ -426,28 +426,47 @@ const BEFORE: Record<Step, Step | null> = {
   link: "where",
   when: "link",
 };
-const BAD_LINK = "Ese enlace no parece de una tienda. Cópialo de la página del producto.";
-const NO_SHOP = "Escribe el nombre de la tienda.";
+// Each hint fits on one line too.
+const HINTS: Partial<Record<Step, string>> = {
+  price: "Un precio aproximado vale.",
+  link: "Copia la dirección de la página.",
+};
+const BAD_LINK = "Ese enlace no vale. Cópialo otra vez.";
 
 /**
- * A new wish. What and how much are the only questions that everybody answers.
- * Then one tap says where to buy it, and only "internet" asks for more.
+ * The note for a wish: a new one, or one that is on the letter already.
+ *
+ * Every question has the same frame and the same size: a title, one line of
+ * context, and a body that is a list of three answers or a line to write on
+ * with its action. The note never changes size, so nothing jumps.
+ *
+ * A new wish starts at "what". A wish on the letter starts at "where",
+ * and has "Borrar" in the top left corner.
  */
-export function WishFlow({
+export function WishNote({
   open,
+  editing,
   reyes,
   today,
   maxPriceCents,
   onClose,
-  onDone,
+  onAdd,
+  onSave,
+  onRemove,
 }: {
   open: boolean;
+  /** The wish to change. Null for a new wish. */
+  editing: WishView | null;
   reyes: Day;
   today: Day;
   maxPriceCents: number;
   onClose: () => void;
-  onDone: (title: string, price: string, link?: string, days?: number, place?: string) => void;
+  onAdd: (title: string, price: string, link?: string, days?: number, place?: string) => void;
+  onSave: (wish: WishView, link: string | null, days: number | null, place: string | null) => void;
+  onRemove: (wish: WishView) => void;
 }) {
+  // The wish of this visit to the note. It stays while the note leaves.
+  const [wish, setWish] = useState<WishView | null>(null);
   const [step, setStep] = useState<Step>("what");
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
@@ -462,31 +481,26 @@ export function WishFlow({
   const moving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The questions move like a strip of film: forward to the left, back to the right.
   const [dir, setDir] = useState(1);
-  // The note takes the height of the question it shows.
-  const [paneHeight, setPaneHeight] = useState<number | null>(null);
-  const watcher = useRef<ResizeObserver | null>(null);
-  const measure = useCallback((node: HTMLDivElement | null) => {
-    if (!node) return;
-    watcher.current?.disconnect();
-    watcher.current = new ResizeObserver(() => setPaneHeight(node.offsetHeight));
-    watcher.current.observe(node);
-  }, []);
 
   useEffect(() => {
     if (!open) return;
-    setStep("what");
+    clearTimeout(moving.current);
+    moving.current = undefined;
+    setWish(editing);
+    setStep(editing ? "where" : "what");
     setDir(1);
-    setPaneHeight(null);
-    setTitle("");
-    setPrice("");
-    setWhere(null);
-    setPlace("");
-    setLink("");
-    setDays(null);
+    setTitle(editing?.title ?? "");
+    setPrice(editing ? String(editing.priceCents / 100) : "");
+    setWhere(editing ? (editing.url ? "web" : editing.place ? "shop" : "any") : null);
+    setPlace(editing?.place ?? "");
+    setLink(editing?.url ?? "");
+    setDays(editing?.shippingDays ?? null);
     setError(null);
     setCanPaste(typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function");
     // A note that closes takes its last answer with it.
     return () => clearTimeout(moving.current);
+    // The note reads the wish when it opens, not while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // Each question starts with the cursor on its line.
@@ -496,15 +510,21 @@ export function WishFlow({
 
   const cents = parsePrice(price);
   const over = cents !== null && maxPriceCents > 0 && cents > maxPriceCents;
+  const first: Step = wish ? "where" : "what";
 
   function go(next: Step) {
     clearTimeout(moving.current);
     moving.current = undefined;
     buzz(6);
     setError(null);
-    setDays(null);
     setDir(STEPS.indexOf(next) > STEPS.indexOf(step) ? 1 : -1);
     setStep(next);
+  }
+
+  /** The last answer is in: write the wish on the letter, or change it. */
+  function finish(url: string | null, shippingDays: number | null, shop: string | null) {
+    if (wish) return onSave(wish, url, shippingDays, shop);
+    onAdd(title, price, url ?? undefined, shippingDays ?? undefined, shop ?? undefined);
   }
 
   function submit(event: FormEvent) {
@@ -514,12 +534,12 @@ export function WishFlow({
       return go("price");
     }
     if (step === "price") {
-      if (cents === null || cents <= 0) return setError("Escribe el precio en euros. Por ejemplo: 25");
+      if (cents === null || cents <= 0) return setError("Escribe solo el número. Ejemplo: 25");
       return go("where");
     }
     if (step === "shop") {
-      if (place.trim().length < 2) return setError(NO_SHOP);
-      return onDone(title, price, undefined, undefined, place);
+      if (place.trim().length < 2) return setError("Escribe el nombre de la tienda.");
+      return finish(null, null, place);
     }
     if (step === "link") {
       if (!parseLink(link)) return setError(BAD_LINK);
@@ -527,22 +547,25 @@ export function WishFlow({
     }
   }
 
-  /** One tap. "No lo sé" is a good answer: the wish goes to the letter as it is. */
+  /** One tap. "No lo sé" is a good answer: the wish is ready as it is. */
   function pickWhere(picked: Where) {
     if (moving.current) return;
     setWhere(picked);
     moving.current = setTimeout(() => {
       moving.current = undefined;
-      if (picked === "any") onDone(title, price);
+      if (picked === "any") finish(null, null, null);
       else go(picked === "shop" ? "shop" : "link");
     }, 380);
   }
 
-  /** The last answer: the tick draws itself, then the wish goes to the letter. */
+  /** The tick draws itself, then the wish goes to the letter. */
   function pickDays(picked: number) {
     if (moving.current) return;
     setDays(picked);
-    moving.current = setTimeout(() => onDone(title, price, link, picked), 480);
+    moving.current = setTimeout(() => {
+      moving.current = undefined;
+      finish(link, picked, null);
+    }, 480);
   }
 
   async function paste() {
@@ -557,17 +580,13 @@ export function WishFlow({
     }
   }
 
-  const before = BEFORE[step];
-  const typed = step === "what" || step === "price" || step === "shop" || step === "link";
-  const hint = error
-    ? error
-    : step === "price"
-      ? over
-        ? `El máximo por regalo es ${euros(maxPriceCents)}. Puedes añadirlo igual.`
-        : "Más o menos. No hace falta que sea exacto."
-      : step === "link"
-        ? "Abre la página del regalo, copia su dirección y pégala aquí."
-        : " ";
+  const before = step === first ? null : BEFORE[step];
+  const context =
+    step === "what"
+      ? "Un regalo cada vez. Luego añades más."
+      : `${title.trim()}${step !== "price" && cents ? `, ${euros(cents)}` : ""}`;
+  const hint = error ?? (step === "price" && over ? `Pasa del máximo de ${euros(maxPriceCents)}, pero vale.` : HINTS[step]) ?? " ";
+  const written = step === "what" || step === "price" || step === "shop" || step === "link";
 
   return (
     <Note
@@ -576,16 +595,21 @@ export function WishFlow({
       showTitle={false}
       onClose={onClose}
       onBack={before ? () => go(before) : undefined}
+      lead={
+        wish ? (
+          <button type="button" className="quiet" onClick={() => onRemove(wish)}>
+            <Trash size={18} />
+            Borrar
+          </button>
+        ) : undefined
+      }
     >
       <form onSubmit={submit} noValidate>
-        <motion.div
-          className="panes"
-          animate={{ height: paneHeight ?? "auto" }}
-          transition={{ type: "spring", stiffness: 380, damping: 36 }}
-        >
+        <div className="panes">
           <AnimatePresence initial={false} custom={dir} mode="popLayout">
             <motion.div
               key={step}
+              className="pane"
               custom={dir}
               variants={{
                 from: (d: number) => ({ x: `${d * 108}%` }),
@@ -597,308 +621,117 @@ export function WishFlow({
               exit="gone"
               transition={{ type: "spring", stiffness: 380, damping: 36 }}
             >
-              <div ref={measure}>
-                <h2>{QUESTIONS[step]}</h2>
-                {step !== "what" && (
-                  <p className="pencil">
-                    {title.trim()}
-                    {step !== "price" && cents ? `, ${euros(cents)}` : ""}
-                  </p>
-                )}
+              <h2>{QUESTIONS[step]}</h2>
+              <p className="pane-context">{context}</p>
 
-                {step === "what" && (
-                  <input
-                    ref={field}
-                    id="wish-title"
-                    className="hand-input"
-                    value={title}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                      setError(null);
-                    }}
-                    placeholder="Unas zapatillas, un libro…"
-                    aria-label={QUESTIONS.what}
-                    maxLength={80}
-                    enterKeyHint="next"
-                    autoComplete="off"
-                  />
-                )}
+              {step === "where" && <Pick label={QUESTIONS.where} options={WHERE} value={where} onPick={pickWhere} />}
+              {step === "when" && (
+                <Pick label={QUESTIONS.when} options={shipping(reyes, today)} value={days} onPick={pickDays} />
+              )}
 
-                {step === "price" && (
-                  <div className="field-row" style={{ gridTemplateColumns: "110px auto", justifyContent: "start" }}>
+              {written && (
+                <div className="pane-write">
+                  {step === "what" && (
                     <input
                       ref={field}
-                      id="wish-price"
-                      className="hand-input num"
-                      value={price}
-                      onChange={(e) => {
-                        setPrice(e.target.value);
-                        setError(null);
-                      }}
-                      placeholder="25"
-                      aria-label="Precio en euros"
-                      inputMode="decimal"
-                      enterKeyHint="next"
-                      autoComplete="off"
-                    />
-                    <span className="written" aria-hidden="true">
-                      euros
-                    </span>
-                  </div>
-                )}
-
-                {step === "where" && <Pick label={QUESTIONS.where} options={WHERE} value={where} onPick={pickWhere} />}
-
-                {step === "shop" && (
-                  <input
-                    ref={field}
-                    id="wish-shop"
-                    className="hand-input"
-                    value={place}
-                    onChange={(e) => {
-                      setPlace(e.target.value);
-                      setError(null);
-                    }}
-                    placeholder="Zara, El Corte Inglés…"
-                    aria-label={QUESTIONS.shop}
-                    maxLength={60}
-                    enterKeyHint="done"
-                    autoComplete="off"
-                  />
-                )}
-
-                {step === "link" && (
-                  <div className="field-row">
-                    <input
-                      ref={field}
-                      id="wish-link"
+                      id="wish-title"
                       className="hand-input"
-                      value={link}
+                      value={title}
                       onChange={(e) => {
-                        setLink(e.target.value);
+                        setTitle(e.target.value);
                         setError(null);
                       }}
-                      placeholder="https://…"
-                      aria-label="Enlace de la tienda"
-                      inputMode="url"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      autoComplete="off"
+                      placeholder="Unas zapatillas, un libro…"
+                      aria-label={QUESTIONS.what}
+                      maxLength={80}
                       enterKeyHint="next"
+                      autoComplete="off"
                     />
-                    {canPaste && link === "" && (
-                      <button type="button" className="penlink" onClick={paste}>
-                        Pegar
-                      </button>
-                    )}
-                  </div>
-                )}
+                  )}
 
-                {step === "when" && (
-                  <Pick label={QUESTIONS.when} options={shipping(reyes, today)} value={days} onPick={pickDays} />
-                )}
+                  {step === "price" && (
+                    <div className="field-row" style={{ gridTemplateColumns: "110px auto", justifyContent: "start" }}>
+                      <input
+                        ref={field}
+                        id="wish-price"
+                        className="hand-input num"
+                        value={price}
+                        onChange={(e) => {
+                          setPrice(e.target.value);
+                          setError(null);
+                        }}
+                        placeholder="25"
+                        aria-label="Precio en euros"
+                        inputMode="decimal"
+                        enterKeyHint="next"
+                        autoComplete="off"
+                      />
+                      <span className="written" aria-hidden="true">
+                        euros
+                      </span>
+                    </div>
+                  )}
 
-                {/* A question with a list answers itself with one tap. The others need the red dot. */}
-                {typed && (
-                  <>
-                    <p className="pencil" role="status" data-tone={error ? "brick" : undefined}>
-                      {hint}
-                    </p>
-                    <div className="note-actions">
-                      <span />
-                      {step === "shop" ? (
-                        <SealSmall type="submit" icon={<Check size={20} />}>
-                          Añadir
-                        </SealSmall>
-                      ) : (
-                        <SealSmall type="submit" icon={<ArrowRight size={20} />}>
-                          Siguiente
-                        </SealSmall>
+                  {step === "shop" && (
+                    <input
+                      ref={field}
+                      id="wish-shop"
+                      className="hand-input"
+                      value={place}
+                      onChange={(e) => {
+                        setPlace(e.target.value);
+                        setError(null);
+                      }}
+                      placeholder="Zara, El Corte Inglés…"
+                      aria-label={QUESTIONS.shop}
+                      maxLength={60}
+                      enterKeyHint="done"
+                      autoComplete="off"
+                    />
+                  )}
+
+                  {step === "link" && (
+                    <div className="field-row">
+                      <input
+                        ref={field}
+                        id="wish-link"
+                        className="hand-input"
+                        value={link}
+                        onChange={(e) => {
+                          setLink(e.target.value);
+                          setError(null);
+                        }}
+                        placeholder="https://…"
+                        aria-label="Enlace de la tienda"
+                        inputMode="url"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        autoComplete="off"
+                        enterKeyHint="next"
+                      />
+                      {canPaste && link === "" && (
+                        <button type="button" className="penlink" onClick={paste}>
+                          Pegar
+                        </button>
                       )}
                     </div>
-                  </>
-                )}
-              </div>
+                  )}
+
+                  <p className="pane-hint" role="status" data-tone={error ? "brick" : undefined}>
+                    {hint}
+                  </p>
+                  <div className="note-actions">
+                    <SealSmall type="submit" icon={step === "shop" ? <Check size={20} /> : <ArrowRight size={20} />}>
+                      {step === "shop" ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
+                    </SealSmall>
+                  </div>
+                </div>
+              )}
             </motion.div>
           </AnimatePresence>
-        </motion.div>
+        </div>
       </form>
-    </Note>
-  );
-}
-
-/** Opens when the person taps a wish that is already on the letter. */
-export function ShopNote({
-  wish,
-  reyes,
-  today,
-  locked,
-  onClose,
-  onSave,
-  onRemove,
-}: {
-  wish: WishView | null;
-  reyes: Day;
-  today: Day;
-  locked: boolean;
-  onClose: () => void;
-  onSave: (wish: WishView, link: string | null, days: number | null, place: string | null) => void;
-  onRemove: (wish: WishView) => void;
-}) {
-  const [where, setWhere] = useState<Where>("any");
-  const [place, setPlace] = useState("");
-  const [link, setLink] = useState("");
-  const [days, setDays] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [canPaste, setCanPaste] = useState(false);
-  // Keeps the last wish on screen while the note leaves.
-  const [shown, setShown] = useState<WishView | null>(wish);
-
-  useEffect(() => {
-    if (!wish) return;
-    setShown(wish);
-    setWhere(wish.url ? "web" : wish.place ? "shop" : "any");
-    setPlace(wish.place ?? "");
-    setLink(wish.url ?? "");
-    setDays(wish.shippingDays);
-    setError(null);
-    setCanPaste(typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function");
-  }, [wish]);
-
-  async function paste() {
-    try {
-      const text = (await navigator.clipboard.readText()).trim();
-      if (text) {
-        setLink(text);
-        setError(null);
-      }
-    } catch {
-      setCanPaste(false);
-    }
-  }
-
-  function save(event: FormEvent) {
-    event.preventDefault();
-    if (!shown) return;
-    if (where === "any") return onSave(shown, null, null, null);
-    if (where === "shop") {
-      if (place.trim().length < 2) return setError(NO_SHOP);
-      return onSave(shown, null, null, place);
-    }
-    if (!parseLink(link)) return setError(BAD_LINK);
-    if (days === null) return setError("Marca cuánto tarda en llegar.");
-    onSave(shown, link, days, null);
-  }
-
-  const linkOk = parseLink(link) !== null;
-  const status: { text: string; tone?: "brick" | "pine" } = error
-    ? { text: error, tone: "brick" }
-    : where !== "web" || days === null
-      ? { text: " " }
-      : isLate(reyes, days, today)
-        ? { text: "No llega antes de Reyes. Prueba con otra tienda.", tone: "brick" }
-        : { text: `Llega a tiempo si se compra hasta el ${longDay(buyBy(reyes, days))}.`, tone: "pine" };
-
-  return (
-    <Note open={wish !== null} title={shown ? `${shown.title}, ${euros(shown.priceCents)}` : ""} onClose={onClose}>
-      {shown && locked && (
-        <p className="pencil">{shown.url ? shown.shop : shown.place ? `En ${shown.place}` : "Donde quieran los Reyes"}</p>
-      )}
-      {shown && !locked && (
-        <form onSubmit={save} noValidate>
-          <span className="note-question">{QUESTIONS.where}</span>
-          <Pick
-            label={QUESTIONS.where}
-            options={WHERE}
-            value={where}
-            onPick={(picked) => {
-              setWhere(picked);
-              setError(null);
-            }}
-          />
-
-          {where === "shop" && (
-            <>
-              <label className="note-question" htmlFor="wish-shop" style={{ paddingTop: 8 }}>
-                {QUESTIONS.shop}
-              </label>
-              <input
-                id="wish-shop"
-                className="hand-input"
-                value={place}
-                onChange={(e) => {
-                  setPlace(e.target.value);
-                  setError(null);
-                }}
-                placeholder="Zara, El Corte Inglés…"
-                maxLength={60}
-                autoComplete="off"
-              />
-            </>
-          )}
-
-          {where === "web" && (
-            <>
-              <label className="note-question" htmlFor="wish-link" style={{ paddingTop: 8 }}>
-                {QUESTIONS.link}
-              </label>
-              <div className="field-row">
-                <input
-                  id="wish-link"
-                  className="hand-input"
-                  value={link}
-                  onChange={(e) => {
-                    setLink(e.target.value);
-                    setError(null);
-                  }}
-                  placeholder="https://…"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  autoComplete="off"
-                />
-                {canPaste && link === "" && (
-                  <button type="button" className="penlink" onClick={paste}>
-                    Pegar
-                  </button>
-                )}
-              </div>
-              {(linkOk || days !== null) && (
-                <>
-                  <span className="note-question" style={{ paddingTop: 8 }}>
-                    {QUESTIONS.when}
-                  </span>
-                  <Pick
-                    label={QUESTIONS.when}
-                    options={shipping(reyes, today)}
-                    value={days}
-                    onPick={(picked) => {
-                      setDays(picked);
-                      setError(null);
-                    }}
-                  />
-                </>
-              )}
-            </>
-          )}
-
-          <p className="pencil" role="status" data-tone={status.tone}>
-            {status.text}
-          </p>
-
-          <div className="note-actions">
-            <button type="button" className="quiet" onClick={() => onRemove(shown)}>
-              <Trash size={18} />
-              Borrar
-            </button>
-            <SealSmall type="submit" icon={<Check size={20} />}>
-              Guardar
-            </SealSmall>
-          </div>
-        </form>
-      )}
     </Note>
   );
 }

@@ -21,7 +21,7 @@ import type { ErrandView, JourneyData, WishView } from "@/lib/view";
 import { Note } from "./Controls";
 import { Errands } from "./Errands";
 import { Quill } from "./icons";
-import { Letter, ShopNote, WishFlow } from "./Letter";
+import { Letter, WishNote } from "./Letter";
 import { Summons } from "./Rituals";
 import { Countdown, Scene, Stage, TopBar } from "./Scene";
 
@@ -331,7 +331,7 @@ export function Journey({ data }: { data: JourneyData }) {
                 transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
                 whileTap={{ scale: 0.97 }}
               >
-                Escribe tu carta a los Reyes
+                Escribe tu carta
                 <span className="dot" aria-hidden="true">
                   <Quill size={24} />
                 </span>
@@ -422,21 +422,17 @@ export function Journey({ data }: { data: JourneyData }) {
         </AnimatePresence>
       </Stage>
 
-      <WishFlow
-        open={flowOpen && scene === "letter" && !ritual}
+      <WishNote
+        open={flowOpen || openWish !== null}
+        editing={openWish}
         reyes={data.reyes}
         today={data.today}
         maxPriceCents={data.maxPriceCents}
-        onClose={() => setFlowOpen(false)}
-        onDone={add}
-      />
-
-      <ShopNote
-        wish={openWish}
-        reyes={data.reyes}
-        today={data.today}
-        locked={drawn}
-        onClose={() => setOpenWish(null)}
+        onClose={() => {
+          setFlowOpen(false);
+          setOpenWish(null);
+        }}
+        onAdd={add}
         onSave={saveShop}
         onRemove={remove}
       />

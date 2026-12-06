@@ -165,6 +165,7 @@ export function Note({
   open,
   title,
   showTitle = true,
+  lead,
   onClose,
   onBack,
   children,
@@ -176,6 +177,8 @@ export function Note({
   onClose: () => void;
   /** Shows an arrow to go to the question before this one. */
   onBack?: () => void;
+  /** A small action for the top left corner, when there is no arrow. */
+  lead?: ReactNode;
   children: ReactNode;
 }) {
   const slip = useRef<HTMLDivElement>(null);
@@ -224,13 +227,13 @@ export function Note({
             >
               <div className="note-top">
                 {onBack ? (
-                  <button type="button" onClick={onBack} aria-label="Pregunta anterior">
+                  <button type="button" className="note-icon" onClick={onBack} aria-label="Pregunta anterior">
                     <ArrowLeft />
                   </button>
                 ) : (
-                  <span />
+                  (lead ?? <span />)
                 )}
-                <button type="button" onClick={onClose} aria-label="Cerrar">
+                <button type="button" className="note-icon" onClick={onClose} aria-label="Cerrar">
                   <Close />
                 </button>
               </div>

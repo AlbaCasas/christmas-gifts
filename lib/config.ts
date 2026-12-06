@@ -21,11 +21,9 @@ export const TIME_ZONE = "Europe/Madrid";
  * so the app never promises an arrival date that is too early.
  */
 export const SHIPPING_OPTIONS = [
-  { days: 2, label: "1 o 2 días" },
-  { days: 7, label: "1 semana" },
-  { days: 14, label: "2 semanas" },
-  { days: 21, label: "3 semanas" },
-  { days: 35, label: "Más de 3 semanas" },
+  { days: 3, label: "Pocos días" },
+  { days: 14, label: "1 o 2 semanas" },
+  { days: 30, label: "Más de 2 semanas" },
 ] as const;
 
 export function shippingLabel(days: number): string {

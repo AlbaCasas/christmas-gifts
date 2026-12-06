@@ -45,7 +45,30 @@ Red has one meaning: "this needs you". Green has one meaning: "done". All text p
 | Hand | Kalam 300, 400, 700 | Everything on paper, and hints on the sky |
 | Text | Figtree | The countdown and the brand |
 
-Handwriting is 22px on a 38px line. The letter is ruled every 38px (`--rule`), and every line of text on it sits on that grid.
+There are seven sizes, and no others:
+
+| Token | Size | Use |
+|---|---|---|
+| `--t-display` | 40 to 58px | The main words on the night |
+| `--t-display-small` | 30 to 40px | The greeting over a sheet of paper |
+| `--t-title` | 22 to 26px | The title of a sheet or a note, in bold handwriting |
+| `--t-body` | 22px | Handwriting |
+| `--t-small` | 18px | Pencil notes, hints, links and the word next to an action |
+| `--t-ui` | 16px | The countdown and small words on the night |
+| `--t-caption` | 13px | The brand |
+
+The letter is ruled every 38px (`--rule`), and every line of text on it sits on that grid.
+
+The red dot has two sizes: `--dot` (40px) for an action, and `--dot-small` (28px) in the margin of the paper or inside a line.
+
+Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of the same width, so the words do not move when the real font arrives.
+
+## Nothing jumps
+
+- The note has one frame for every question: a title (34px), one line of context (32px) and a body (132px). The body is three answers of 44px, or a line to write on (48px), a hint (36px) and the action (48px). The note has the same size and the same place for a new wish and for a change. The action is always in the same place.
+- A title, a line of context and a hint are one line each. Long text ends with three dots.
+- A line that comes or goes on the paper opens or closes its own space with a short movement. It never pushes the rest in one jump.
+- A hint that is sometimes there has its space kept when it is not.
 
 ## Objects
 

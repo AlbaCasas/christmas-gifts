@@ -126,7 +126,7 @@ export function Errands({
                     <span className="written num">{euros(errand.priceCents)}</span>
                     <span className="pencil">para {errand.ownerName}</span>
                   </button>
-                  <AnimatePresence initial={false}>
+                  <AnimatePresence initial={loaded.current}>
                     {isCurrent && (
                       <motion.p
                         className="pencil errand-go"
