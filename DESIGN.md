@@ -6,7 +6,7 @@ The design system of this app. The source of truth is `app/globals.css`.
 
 The app is one quiet scene, not a set of screens. It is the night of 5 January: a star, light snow, two dunes, and three kings who walk across the ground.
 
-A few paper objects sit in front of that scene: the letter, a small note for one question, and an envelope. The person only touches paper.
+A few paper objects sit in front of that scene: the letter, a sheet that comes up from the bottom for one question, and an envelope. The person only touches paper.
 
 ## Rules
 
@@ -65,15 +65,21 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 
 ## Nothing jumps
 
-- The note has one frame for every question: a title (34px), one line of context (32px) and a body (132px). The body is three answers of 44px, or a line to write on (48px), a hint (36px) and the action (48px). The note has the same size and the same place for a new wish and for a change. The action is always in the same place.
-- A title, a line of context and a hint are one line each. Long text ends with three dots.
+- Every dialog is a sheet that comes up from the bottom edge of the screen. It has the full width of a phone. On a wide screen it is a dialog in the middle.
+- A sheet with a line to write on is tall: it goes almost to the top of the screen, and its content starts at the top. The phone keyboard comes over the empty bottom part. So the keyboard never covers the question or the action, and the sheet never moves when the keyboard comes or goes.
+- The sheet has one frame for every question: the top edge (48px), a title (36px), two lines of context (52px), a body (144px) and a foot (48px). The body is three answers of 48px, or a line to write on (48px) and two lines for a hint. The frame is the same for a new wish and for a change.
+- The foot does not move. "Borrar" is on its left. The action is on its right. A delete action is never at the top of a sheet.
+- A title is one line. Context and hints can use two lines, so long words are not cut after one line.
+- A short screen (620px or less) uses a smaller frame: one line of context and answers of 44px. The foot stays above the keyboard.
+- A tap on the blank sheet of the welcome brings the first question up from the bottom. The page behind does not travel. The letter takes the place of the welcome when the first wish is written, while the question sheet is still over the page.
 - A line that comes or goes on the paper opens or closes its own space with a short movement. It never pushes the rest in one jump.
 - A hint that is sometimes there has its space kept when it is not.
 
 ## Objects
 
 - **Paper** (`.paper`): a straight ruled sheet with a margin line. Stars and tick boxes go in the margin. One shadow (`--lift`).
-- **Note** (`.note`): a plain sheet for one question. It sits near the top of the screen, so the phone keyboard never covers it. Back and close are at its top.
+- **Sheet** (`.note`): plain paper that comes up from the bottom edge, for one question or a short list. Its top edge has a small handle: a pull down closes the sheet. Back is on the left of the top edge, close on the right. A tap outside or Escape closes it too.
+- **Blank sheet** (`.blank-letter`): the invitation on the welcome. The star sends it when the page opens: it falls like a leaf with gold dust behind it, and lands under the greeting.
 - **Red dot** (`.dot`): the one shape that means "touch here to go on". It has an icon, and words next to it when the action needs a name.
 - **Errand** (`.errand`): a gift to buy is two lines, the gift with its price and who it is for. The box in the margin ticks it. Only one gift at a time shows the line with the shop and the last day: the next one to buy, or the one the person taps.
 - **Choice list** (`.choice`): a short list with a hand-drawn box. One tap ticks a box.
@@ -92,7 +98,7 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 | `--slow` | 900ms | The scene reacts |
 | `--pop` | spring curve | A star lands |
 
-A scene change is one movement, like a scroll: the old page leaves at the top while the new one comes in from the bottom, at the same speed. Going back does the opposite. The questions of the note move the same way, from right to left.
+A scene change is one movement, like a scroll: the old page leaves at the top while the new one comes in from the bottom, at the same speed. Going back does the opposite. The questions of a sheet move the same way, from right to left. A sheet comes up from the bottom edge and goes back down.
 
 Ceremonies last under 3 seconds. The person controls the send ceremony with the hold: the letter lifts and slides in, the flap closes, the wax grows, the crown is pressed in. If the person lets go, everything goes back. The envelope waits above the finger, so the hand never covers it. Then it flies to the star in a curve and leaves gold dust behind it.
 

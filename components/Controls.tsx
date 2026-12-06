@@ -4,9 +4,9 @@
  * The controls of this world.
  * SealHold: press and hold the wax seal to make something final happen.
  * SealSmall: a red dot with words next to it, to answer a question.
- * Note: a small sheet over the scene, for one question at a time.
+ * Note: a sheet of paper that comes up from the bottom, for a question or a list.
  */
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { burstFrom, buzz, sound } from "@/lib/fx";
 import { ArrowLeft, Close, SealCrown } from "./icons";
@@ -158,14 +158,22 @@ export function SealSmall({
 }
 
 /**
- * A small sheet over the scene. It sits near the top of the screen, so the
- * phone keyboard never covers it. Closes with Escape or a tap outside.
+ * A sheet of paper that comes up from the bottom edge of the screen.
+ *
+ * On a phone it has the full width, and its content starts at the top of the
+ * sheet. A tall sheet goes almost to the top of the screen: the keyboard comes
+ * over its empty bottom part, so the question and the actions do not move.
+ * A sheet that is not tall is as high as its content.
+ * On a wide screen the sheet is a dialog in the middle.
+ *
+ * It closes with the cross, with Escape, with a tap outside, or with a pull
+ * down on its top edge.
  */
 export function Note({
   open,
   title,
   showTitle = true,
-  lead,
+  tall = false,
   onClose,
   onBack,
   children,
@@ -174,14 +182,17 @@ export function Note({
   title: string;
   /** False when the content writes its own title. */
   showTitle?: boolean;
+  /** For a sheet with a line to write on. The keyboard needs the room. */
+  tall?: boolean;
   onClose: () => void;
   /** Shows an arrow to go to the question before this one. */
   onBack?: () => void;
-  /** A small action for the top left corner, when there is no arrow. */
-  lead?: ReactNode;
   children: ReactNode;
 }) {
   const slip = useRef<HTMLDivElement>(null);
+  const pull = useDragControls();
+  // A dialog in the middle of a wide screen. Read when the sheet opens.
+  const wide = open && typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches;
 
   useEffect(() => {
     if (!open) return;
@@ -191,13 +202,15 @@ export function Note({
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    slip.current?.focus();
+    slip.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
-      previous?.focus?.();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
+
+  const away = wide ? "70vh" : "100%";
 
   return (
     <AnimatePresence>
@@ -216,23 +229,35 @@ export function Note({
             <motion.div
               ref={slip}
               className="note"
+              data-tall={tall}
               role="dialog"
               aria-modal="true"
               aria-label={title}
               tabIndex={-1}
-              initial={{ y: "-160%" }}
+              initial={{ y: away }}
               animate={{ y: 0 }}
-              exit={{ y: "-160%", transition: { duration: 0.24, ease: [0.5, 0, 0.8, 0.3] } }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+              exit={{ y: away, transition: { duration: 0.26, ease: [0.4, 0, 1, 1] } }}
+              transition={{ type: "spring", stiffness: 330, damping: 36 }}
+              drag={wide ? false : "y"}
+              dragControls={pull}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 1 }}
+              dragTransition={{ bounceStiffness: 520, bounceDamping: 44 }}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+              }}
             >
-              <div className="note-top">
+              {/* The top edge: the person can pull the sheet down from here. */}
+              <div className="note-top" onPointerDown={(event) => !wide && pull.start(event)}>
                 {onBack ? (
                   <button type="button" className="note-icon" onClick={onBack} aria-label="Pregunta anterior">
                     <ArrowLeft />
                   </button>
                 ) : (
-                  (lead ?? <span />)
+                  <span />
                 )}
+                <span className="note-handle" aria-hidden="true" />
                 <button type="button" className="note-icon" onClick={onClose} aria-label="Cerrar">
                   <Close />
                 </button>

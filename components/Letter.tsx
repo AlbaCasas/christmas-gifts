@@ -409,7 +409,7 @@ const shipping = (reyes: Day, today: Day): Option<number>[] =>
 
 const STEPS = ["what", "price", "where", "shop", "link", "when"] as const;
 type Step = (typeof STEPS)[number];
-// Each title fits on one line of the note, on a small phone too.
+// Each title fits on one line of the sheet, on a small phone too.
 const QUESTIONS: Record<Step, string> = {
   what: "¿Qué te gustaría?",
   price: "¿Cuánto cuesta?",
@@ -426,7 +426,6 @@ const BEFORE: Record<Step, Step | null> = {
   link: "where",
   when: "link",
 };
-// Each hint fits on one line too.
 const HINTS: Partial<Record<Step, string>> = {
   price: "Un precio aproximado vale.",
   link: "Copia la dirección de la página.",
@@ -436,12 +435,13 @@ const BAD_LINK = "Ese enlace no vale. Cópialo otra vez.";
 /**
  * The note for a wish: a new one, or one that is on the letter already.
  *
- * Every question has the same frame and the same size: a title, one line of
- * context, and a body that is a list of three answers or a line to write on
- * with its action. The note never changes size, so nothing jumps.
+ * The note is a tall sheet that comes up from the bottom. Every question has
+ * the same frame at the top of the sheet: a title, the context, a body (three
+ * answers, or a line to write on), and a foot. The foot does not move:
+ * "Borrar" on the left for a wish that is on the letter, and the action on the
+ * right. The keyboard comes over the empty part below, so nothing jumps.
  *
- * A new wish starts at "what". A wish on the letter starts at "where",
- * and has "Borrar" in the top left corner.
+ * A new wish starts at "what". A wish on the letter starts at "where".
  */
 export function WishNote({
   open,
@@ -593,16 +593,9 @@ export function WishNote({
       open={open}
       title={QUESTIONS[step]}
       showTitle={false}
+      tall
       onClose={onClose}
       onBack={before ? () => go(before) : undefined}
-      lead={
-        wish ? (
-          <button type="button" className="quiet" onClick={() => onRemove(wish)}>
-            <Trash size={18} />
-            Borrar
-          </button>
-        ) : undefined
-      }
     >
       <form onSubmit={submit} noValidate>
         <div className="panes">
@@ -721,15 +714,27 @@ export function WishNote({
                   <p className="pane-hint" role="status" data-tone={error ? "brick" : undefined}>
                     {hint}
                   </p>
-                  <div className="note-actions">
-                    <SealSmall type="submit" icon={step === "shop" ? <Check size={20} /> : <ArrowRight size={20} />}>
-                      {step === "shop" ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
-                    </SealSmall>
-                  </div>
                 </div>
               )}
             </motion.div>
           </AnimatePresence>
+        </div>
+
+        {/* The foot of the note stays still while the questions slide over it. */}
+        <div className="note-foot">
+          {wish ? (
+            <button type="button" className="quiet" onClick={() => onRemove(wish)}>
+              <Trash size={18} />
+              Borrar
+            </button>
+          ) : (
+            <span />
+          )}
+          {written && (
+            <SealSmall type="submit" icon={step === "shop" ? <Check size={20} /> : <ArrowRight size={20} />}>
+              {step === "shop" ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
+            </SealSmall>
+          )}
         </div>
       </form>
     </Note>

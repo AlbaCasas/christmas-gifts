@@ -20,7 +20,7 @@ import { drawPool, giftStatus, parseLink, parsePrice, shopName } from "@/lib/rul
 import type { ErrandView, JourneyData, WishView } from "@/lib/view";
 import { Note } from "./Controls";
 import { Errands } from "./Errands";
-import { Quill } from "./icons";
+import { Invitation } from "./Invitation";
 import { Letter, WishNote } from "./Letter";
 import { Summons } from "./Rituals";
 import { Countdown, Scene, Stage, TopBar } from "./Scene";
@@ -170,6 +170,8 @@ export function Journey({ data }: { data: JourneyData }) {
     const street = url ? null : place?.trim() || null;
     const status = giftStatus({ priceCents: cents, shippingDays, url }, rules);
     setFlowOpen(false);
+    // From now on the page is the letter, also when it has no wish.
+    setStarted(true);
     setProblem(null);
     buzz(8);
     sound.tick();
@@ -312,30 +314,29 @@ export function Journey({ data }: { data: JourneyData }) {
       <Stage>
         <TopBar />
         <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
+          {/*
+           * The welcome and the letter are one page. A tap on the blank sheet
+           * brings the first question up from the bottom. The page does not
+           * travel. The letter takes the place of the welcome when the first
+           * wish is written, while the question sheet is still over the page.
+           */}
           {scene === "welcome" && (
-            <motion.section key="welcome" className="hero" {...sceneMotion}>
-              <h1 className="display">Hola, {data.name}</h1>
-              <Countdown days={data.daysLeft} />
-              <motion.button
-                type="button"
-                className="blank-letter"
-                data-hot="true"
-                onClick={() => {
+            <motion.section key="letter" className="hero" {...sceneMotion}>
+              {/* The words come up from behind a line, then the star sends the sheet. */}
+              <h1 className="display rise">
+                <span>Hola, {data.name}</span>
+              </h1>
+              <div className="rise" style={{ animationDelay: "0.15s" }}>
+                <Countdown days={data.daysLeft} />
+              </div>
+              <Invitation
+                onDepart={flareStar}
+                onStart={() => {
                   buzz(10);
                   sound.tick();
-                  setStarted(true);
-                  // The first question comes by itself: the person asked to write.
-                  setTimeout(() => setFlowOpen(true), 1100);
+                  setFlowOpen(true);
                 }}
-                animate={{ y: [0, -6, 0] }}
-                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                whileTap={{ scale: 0.97 }}
-              >
-                Escribe tu carta
-                <span className="dot" aria-hidden="true">
-                  <Quill size={24} />
-                </span>
-              </motion.button>
+              />
             </motion.section>
           )}
 

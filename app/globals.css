@@ -503,24 +503,90 @@ a {
 
 /* The card that starts the journey */
 
-.blank-letter {
+/* Words that come up from behind a line when the page opens. */
+.rise {
+  overflow: hidden;
+  padding: 0.14em 0;
+  margin: -0.14em 0;
+}
+
+.rise > * {
+  display: block;
+  animation: rise 0.8s var(--ease) both;
+  animation-delay: inherit;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(120%);
+  }
+}
+
+/*
+ * The blank sheet that starts the journey. It is a small piece of the letter:
+ * the same ruled paper and the same margin line, with two lines of handwriting.
+ */
+.invite {
   width: min(100%, 320px);
   margin-top: var(--s3);
-  padding: 18px 18px 18px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s4);
+}
+
+.blank-letter {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 9px 18px 19px 58px;
   text-align: left;
   color: var(--ink);
   font-family: var(--font-hand);
-  font-size: var(--t-body);
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: var(--t-title);
+  line-height: var(--rule);
   border-radius: 4px;
-  background: var(--paper);
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    transparent 0 calc(var(--rule) - 1px),
+    var(--rule-line) calc(var(--rule) - 1px) var(--rule)
+  );
+  background-position: 0 9px;
   box-shadow: var(--lift);
   --ring: var(--lacre);
+}
+
+.blank-letter::before {
+  content: "";
+  position: absolute;
+  left: 46px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--margin-line);
+}
+
+.blank-letter b {
+  display: block;
+  font-weight: 700;
+}
+
+.invite-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--rule);
+}
+
+/* After it lands, the sheet floats: it is light, and it waits. */
+.blank-letter[data-hot="true"] {
+  animation: sheet-float 5.5s ease-in-out infinite;
+}
+
+@keyframes sheet-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(0.6deg);
+  }
 }
 
 /* ---------- Paper ---------- */
@@ -979,7 +1045,7 @@ button.dot:disabled {
 
 .choice {
   width: 100%;
-  height: 44px;
+  height: 48px;
   display: grid;
   grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
@@ -1041,47 +1107,77 @@ button.dot:disabled {
   stroke-dashoffset: 0;
 }
 
-/* ---------- The note: one question, near the top so the keyboard never covers it ---------- */
+/* ---------- The sheet: paper that comes up from the bottom edge ---------- */
 
 .note-backdrop {
   position: fixed;
   inset: 0;
   z-index: 10;
   background: rgba(7, 13, 38, 0.82);
+  /* A finger on the dark layer does not scroll the page behind. */
+  touch-action: none;
 }
 
+/* A strip of night stays above the sheet. It is smaller on a short screen. */
 .note-wrap {
   position: fixed;
   inset: 0;
   z-index: 11;
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: center;
-  padding: max(56px, 9vh) 18px 18px;
-  overflow-y: auto;
+  padding-top: 24px;
+  padding-top: clamp(16px, calc(100svh - 640px), 72px);
   pointer-events: none;
 }
 
+/*
+ * The sheet has the full width of a phone. The second shadow is more paper
+ * below the bottom edge, so no gap shows when the sheet moves.
+ */
 .note {
   pointer-events: auto;
   position: relative;
   width: 100%;
-  max-width: 400px;
-  padding: 6px 22px 22px;
+  max-width: 560px;
+  max-height: 100%;
+  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
   color: var(--ink);
-  border-radius: 4px;
+  border-radius: 6px 6px 0 0;
   background: var(--paper);
-  box-shadow: var(--lift);
+  box-shadow:
+    0 -14px 40px rgba(0, 0, 0, 0.36),
+    0 160px 0 var(--paper);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-/* The top row: back or delete on the left, close on the right. Always 44px. */
+/* A tall sheet: the keyboard comes over its empty bottom part. */
+.note[data-tall="true"] {
+  height: 100%;
+}
+
+/* The top edge: back on the left, the handle, close on the right. Always 48px. */
 .note-top {
-  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  margin: 0 -12px;
+  height: 48px;
+  margin: 0 -14px;
   color: var(--pencil);
+  background: var(--paper);
+  touch-action: none;
+}
+
+.note-handle {
+  justify-self: center;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(35, 32, 28, 0.2);
 }
 
 .note-icon {
@@ -1091,17 +1187,13 @@ button.dot:disabled {
   height: 44px;
 }
 
-.note-top .quiet {
-  padding: 0 12px;
-}
-
 /* A title is one line, always. */
 .note h2 {
-  height: 34px;
+  height: 36px;
   font-family: var(--font-hand);
   font-weight: 700;
   font-size: var(--t-title);
-  line-height: 34px;
+  line-height: 36px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1116,7 +1208,7 @@ button.dot:disabled {
   color: var(--pencil);
 }
 
-/* On a note there are no ruled lines, so the answer has its own line. */
+/* On a sheet there are no ruled lines, so the answer has its own line. */
 .note .hand-input {
   height: 48px;
   box-shadow: inset 0 -2px 0 rgba(35, 32, 28, 0.2);
@@ -1133,56 +1225,111 @@ button.dot:disabled {
 }
 
 /*
- * Every question has the same frame: a title (34px), one line of context
- * (32px) and a body (132px). The body is three answers of 44px, or a line to
- * write on (48px), a hint (36px) and the action (48px). The note never changes
- * size, and the questions slide inside it.
+ * Every question has the same frame: a title (36px), two lines of context
+ * (52px), a body (144px) and a foot (48px). The body is three answers of 48px,
+ * or a line to write on (48px) and two lines for a hint. Long words go to a
+ * second line, they are not cut. The foot does not move: delete on the left,
+ * the action on the right. So nothing changes place between two questions.
  */
 .panes {
   position: relative;
-  height: 198px;
-  margin: 0 -22px;
-  padding: 0 22px;
+  height: 232px;
+  margin: 0 -24px;
+  padding: 0 24px;
   overflow: hidden;
 }
 
 .pane {
-  height: 198px;
+  height: 232px;
 }
 
 .pane-context,
 .pane-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-family: var(--font-hand);
   font-size: var(--t-small);
+  line-height: 26px;
   color: var(--pencil);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .pane-context {
-  height: 32px;
-  line-height: 32px;
+  height: 52px;
 }
 
 .pane-hint {
-  line-height: 36px;
+  margin-top: 6px;
 }
 
 .pane-hint[data-tone="brick"] {
   color: var(--lacre);
 }
 
-.pane-write {
-  display: grid;
-  grid-template-rows: 48px 36px 48px;
-}
-
-.note-actions {
+.note-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   height: 48px;
+  margin-top: 8px;
+}
+
+/*
+ * A short screen has less room above the keyboard. The frame is smaller, so
+ * the foot stays in view: one line of context and rows of 44px.
+ */
+@media (max-height: 620px) {
+  .note-top {
+    height: 44px;
+  }
+
+  .panes,
+  .pane {
+    height: 194px;
+  }
+
+  .pane-context {
+    height: 26px;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  .pane-hint {
+    margin-top: 2px;
+  }
+
+  .note .choice {
+    height: 44px;
+  }
+
+  .note-foot {
+    margin-top: 0;
+  }
+}
+
+/* On a wide screen the sheet is a dialog in the middle. */
+@media (min-width: 640px) {
+  .note-wrap {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .note,
+  .note[data-tall="true"] {
+    max-width: 480px;
+    height: auto;
+    max-height: calc(100vh - 48px);
+    padding-bottom: 24px;
+    border-radius: 6px;
+    box-shadow: var(--lift);
+  }
+
+  .note-handle {
+    visibility: hidden;
+  }
 }
 
 .field-row {

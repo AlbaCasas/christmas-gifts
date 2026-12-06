@@ -11,7 +11,7 @@
 import { useEffect, useRef } from "react";
 import { onBurst } from "@/lib/fx";
 
-type Star = { x: number; y: number; r: number; phase: number; speed: number };
+type Star = { x: number; y: number; r: number; phase: number; speed: number; glint: boolean };
 type Flake = { x: number; y: number; r: number; vy: number; sway: number; phase: number };
 type Dust = { x: number; y: number; vx: number; vy: number; life: number; span: number; r: number; spin: number };
 type Shooting = { x: number; y: number; vx: number; vy: number; life: number };
@@ -69,6 +69,8 @@ export function SceneCanvas() {
           r: rand(0.5, 1.2),
           phase: rand(0, Math.PI * 2),
           speed: rand(0.3, 1.2),
+          // One star in eight flashes with four points at its brightest.
+          glint: Math.random() < 0.125,
         }));
         flakes = Array.from({ length: Math.min(46, Math.round(area / 16000)) }, () => makeFlake(true));
       } else {
@@ -134,11 +136,18 @@ export function SceneCanvas() {
       fc!.clearRect(0, 0, width, height);
 
       for (const s of stars) {
-        const alpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        const bright = 0.5 + 0.5 * Math.sin(t * s.speed + s.phase);
+        const alpha = 0.25 + 0.6 * bright;
         bc!.fillStyle = `rgba(255, 255, 255, ${alpha})`;
         bc!.beginPath();
         bc!.arc(s.x, s.y, s.r, 0, Math.PI * 2);
         bc!.fill();
+        if (s.glint && bright > 0.78) {
+          // Two thin lines that grow and go: a small four-point flash.
+          const reach = s.r * 5 * ((bright - 0.78) / 0.22);
+          bc!.fillRect(s.x - reach, s.y - 0.4, reach * 2, 0.8);
+          bc!.fillRect(s.x - 0.4, s.y - reach, 0.8, reach * 2);
+        }
       }
 
       nextShooting -= dt;
