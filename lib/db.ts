@@ -48,14 +48,18 @@ const SCHEMA = [
 
 /**
  * The connection string that Vercel sets when Neon is connected to the project.
- * If the person gave the database a prefix in Vercel, the name has that prefix.
+ * The usual name is DATABASE_URL. If the person gave the database a prefix in
+ * Vercel, the name is different, so any variable that holds a Postgres address
+ * is accepted. A pooled address is preferred: it is the one made for web apps.
  */
 export function databaseUrl(): string | undefined {
   const env = process.env;
   if (env.DATABASE_URL) return env.DATABASE_URL;
   if (env.POSTGRES_URL) return env.POSTGRES_URL;
-  const key = Object.keys(env).find((name) => /_(DATABASE|POSTGRES)_URL$/.test(name));
-  return key ? env[key] : undefined;
+  const names = Object.keys(env).filter((name) => /^postgres(ql)?:\/\//.test(env[name] ?? ""));
+  const pooled = names.find((name) => !/UNPOOLED|NON_POOLING|NO_SSL|PRISMA/.test(name));
+  const name = pooled ?? names[0];
+  return name ? env[name] : undefined;
 }
 
 async function connect(): Promise<Query> {
