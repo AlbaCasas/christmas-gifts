@@ -21,7 +21,8 @@ import { euros } from "@/lib/format";
 import { isLate, parseLink, parsePrice, type Day } from "@/lib/rules";
 import type { WishView } from "@/lib/view";
 import { Note, SealSmall, TickBox } from "./Controls";
-import { ArrowRight, Check, Plus, Trash, WishStar } from "./icons";
+import { ArrowRight, Check, Plus, Quill, Trash, WishStar } from "./icons";
+import { FromStar } from "./Invitation";
 import { HoldToSend } from "./Rituals";
 
 /** What a wish still needs, in one short line. A wish that is ready needs no words. */
@@ -217,6 +218,9 @@ function GoneRow({ onUndo }: { onUndo: () => void }) {
   );
 }
 
+/** The height of the folded letter: the top edge, two lines of handwriting, one empty line. */
+const FOLDED = 142;
+
 export function Letter({
   name,
   wishes,
@@ -229,6 +233,9 @@ export function Letter({
   onUndo,
   onSeal,
   onFlown,
+  folded = false,
+  onUnfold,
+  onDepart,
 }: {
   name: string;
   wishes: WishView[];
@@ -245,8 +252,33 @@ export function Letter({
   onSeal: () => void;
   /** The envelope reached the star: show the next scene. */
   onFlown: () => void;
+  /** The first visit: the letter is a folded sheet that the star sends. */
+  folded?: boolean;
+  /** The person taps the folded sheet. */
+  onUnfold?: () => void;
+  /** The folded sheet leaves the star now. */
+  onDepart?: () => void;
 }) {
   const settled = useSettled();
+  // The folded sheet is in its place and waits for a tap.
+  const [landed, setLanded] = useState(false);
+  // The words of the folded sheet go away, then the sheet opens.
+  const [leaving, setLeaving] = useState(false);
+  // True from the tap until the sheet is open. The paper cuts what is below its edge.
+  const [unfolding, setUnfolding] = useState(false);
+  // True for a letter that was unfolded in this visit: its first words come up.
+  const [fresh, setFresh] = useState(false);
+  const unfoldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(unfoldTimer.current), []);
+
+  function unfold() {
+    if (leaving) return;
+    setLeaving(true);
+    setUnfolding(true);
+    setFresh(true);
+    unfoldTimer.current = setTimeout(() => onUnfold?.(), 170);
+  }
+
   // The wish that shows its bin. Only one at a time.
   const [swiped, setSwiped] = useState<string | null>(null);
   // Once on each device, the first wish moves a little: it shows that a swipe deletes.
@@ -278,11 +310,38 @@ export function Letter({
   return (
     <>
       <div className="fades">
-        <article
+        <FromStar active={folded} floating={folded && landed && !leaving} onDepart={() => onDepart?.()} onLand={() => setLanded(true)}>
+        <motion.article
           className="paper"
-          aria-label={`Tu carta. ${gold} de ${wishes.length} regalos listos.`}
+          aria-label={folded ? "Tu carta" : `Tu carta. ${gold} de ${wishes.length} regalos listos.`}
+          data-leaving={leaving && folded}
+          data-fresh={fresh}
+          initial={false}
+          animate={{ height: folded ? FOLDED : "auto" }}
+          transition={{ type: "spring", stiffness: 190, damping: 27 }}
+          style={{ overflow: unfolding ? "hidden" : undefined }}
+          onAnimationComplete={() => setUnfolding(false)}
         >
-          <h2 className="paper-title">Queridos Reyes Magos:</h2>
+          {folded ? (
+            // Two lines of handwriting, in the place where the letter starts.
+            <button type="button" className="unfold" data-hot={landed && !leaving} onClick={unfold}>
+              <span className="fold-line">
+                <b>Escribe tu carta</b>
+              </span>
+              <span className="fold-last">
+                <span className="fold-line">
+                  <b>a los Reyes</b>
+                </span>
+                <span className="dot" aria-hidden="true">
+                  <Quill size={20} />
+                </span>
+              </span>
+            </button>
+          ) : (
+            <>
+          <h2 className="paper-title">
+            <span>Queridos Reyes Magos:</span>
+          </h2>
 
           <ol>
             <AnimatePresence initial={false}>
@@ -321,7 +380,10 @@ export function Letter({
             <br />
             <b>{name}</b>
           </p>
-        </article>
+            </>
+          )}
+        </motion.article>
+        </FromStar>
       </div>
 
       {/* The envelope comes when the letter can be sent. Before that, each wish says what it needs. */}
@@ -352,7 +414,7 @@ export function Letter({
 
 type Option<T> = { value: T; label: string; note?: string; dim?: boolean };
 
-/** A short list with a box to tick. One tap answers the question. */
+/** A short list with a box to tick. One tap ticks an answer. The action in the foot sends it. */
 function Pick<T extends string | number>({
   label,
   options,
@@ -459,7 +521,9 @@ function takeCursor(input: HTMLInputElement) {
  * context, and a body (three answers, or a line to write on). So the sheet
  * has the same height for every question. The actions are in the foot of the
  * sheet: "Borrar" on the left for a wish that is on the letter, and the action
- * on the right. The sheet goes up with the keyboard and comes down with it.
+ * on the right. Every question works the same way: give an answer, then touch
+ * the action. The action has no wax until there is an answer.
+ * The sheet goes up with the keyboard and comes down with it.
  *
  * A new wish starts at "what". A wish on the letter starts at "where".
  */
@@ -504,15 +568,14 @@ export function WishNote({
     field.current = input;
     takeCursor(input);
   }, []);
-  // A tick shows for a moment before the note moves on.
-  const moving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // True after the last answer is sent, so a second tap does not send it again.
+  const sent = useRef(false);
   // The questions move like a strip of film: forward to the left, back to the right.
   const [dir, setDir] = useState(1);
 
   useEffect(() => {
     if (!open) return;
-    clearTimeout(moving.current);
-    moving.current = undefined;
+    sent.current = false;
     setWish(editing);
     setStep(editing ? "where" : "what");
     setDir(1);
@@ -524,8 +587,6 @@ export function WishNote({
     setDays(editing?.shippingDays ?? null);
     setError(null);
     setCanPaste(typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function");
-    // A note that closes takes its last answer with it.
-    return () => clearTimeout(moving.current);
     // The note reads the wish when it opens, not while it is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -535,8 +596,6 @@ export function WishNote({
   const first: Step = wish ? "where" : "what";
 
   function go(next: Step) {
-    clearTimeout(moving.current);
-    moving.current = undefined;
     buzz(6);
     setError(null);
     // A question with answers to tap needs no keyboard: close it now.
@@ -547,6 +606,8 @@ export function WishNote({
 
   /** The last answer is in: write the wish on the letter, or change it. */
   function finish(url: string | null, shippingDays: number | null, shop: string | null) {
+    if (sent.current) return;
+    sent.current = true;
     if (wish) return onSave(wish, url, shippingDays, shop);
     onAdd(title, price, url ?? undefined, shippingDays ?? undefined, shop ?? undefined);
   }
@@ -569,27 +630,16 @@ export function WishNote({
       if (!parseLink(link)) return setError(BAD_LINK);
       return go("when");
     }
-  }
-
-  /** One tap. "No lo sé" is a good answer: the wish is ready as it is. */
-  function pickWhere(picked: Where) {
-    if (moving.current) return;
-    setWhere(picked);
-    moving.current = setTimeout(() => {
-      moving.current = undefined;
-      if (picked === "any") finish(null, null, null);
-      else go(picked === "shop" ? "shop" : "link");
-    }, 380);
-  }
-
-  /** The tick draws itself, then the wish goes to the letter. */
-  function pickDays(picked: number) {
-    if (moving.current) return;
-    setDays(picked);
-    moving.current = setTimeout(() => {
-      moving.current = undefined;
-      finish(link, picked, null);
-    }, 480);
+    // "No lo sé" is a good answer: the wish is ready as it is.
+    if (step === "where") {
+      if (!where) return;
+      if (where === "any") return finish(null, null, null);
+      return go(where === "shop" ? "shop" : "link");
+    }
+    if (step === "when") {
+      if (days === null) return;
+      return finish(link, days, null);
+    }
   }
 
   async function paste() {
@@ -611,6 +661,11 @@ export function WishNote({
       : `${title.trim()}${step !== "price" && cents ? `, ${euros(cents)}` : ""}`;
   const hint = error ?? (step === "price" && over ? `Pasa del máximo de ${euros(maxPriceCents)}, pero vale.` : HINTS[step]) ?? " ";
   const written = step === "what" || step === "price" || step === "shop" || step === "link";
+  // The action is ready when the question has an answer. It is the same for every question.
+  const answer = { what: title, price, where: where ?? "", shop: place, link, when: days === null ? "" : "x" }[step];
+  const ready = answer.trim() !== "";
+  // The last question writes the wish on the letter.
+  const last = step === "shop" || step === "when" || (step === "where" && where === "any");
 
   return (
     <Note
@@ -631,15 +686,14 @@ export function WishNote({
           ) : (
             <span />
           )}
-          {written && (
-            <SealSmall
-              type="submit"
-              form="wish-form"
-              icon={step === "shop" ? <Check size={20} /> : <ArrowRight size={20} />}
-            >
-              {step === "shop" ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
-            </SealSmall>
-          )}
+          <SealSmall
+            type="submit"
+            form="wish-form"
+            disabled={!ready}
+            icon={last ? <Check size={20} /> : <ArrowRight size={20} />}
+          >
+            {last ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
+          </SealSmall>
         </>
       }
     >
@@ -663,9 +717,9 @@ export function WishNote({
               <h2>{QUESTIONS[step]}</h2>
               <p className="pane-context">{context}</p>
 
-              {step === "where" && <Pick label={QUESTIONS.where} options={WHERE} value={where} onPick={pickWhere} />}
+              {step === "where" && <Pick label={QUESTIONS.where} options={WHERE} value={where} onPick={setWhere} />}
               {step === "when" && (
-                <Pick label={QUESTIONS.when} options={shipping(reyes, today)} value={days} onPick={pickDays} />
+                <Pick label={QUESTIONS.when} options={shipping(reyes, today)} value={days} onPick={setDays} />
               )}
 
               {written && (

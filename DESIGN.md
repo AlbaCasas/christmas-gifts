@@ -72,7 +72,9 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 - A title is one line. Context and hints can use two lines, so long words are not cut after one line.
 - A short screen (620px or less) uses a smaller frame: one line of context and answers of 44px.
 - A sheet with a list scrolls in its middle part when the list is long. The top edge and the foot stay.
-- A tap on the blank sheet of the welcome brings the first question up from the bottom. The page behind does not travel. The letter takes the place of the welcome when the first wish is written, while the question sheet is still over the page.
+- A sheet opens only when the person taps an action. No sheet opens by itself when a page opens.
+- Every question works the same way: give an answer, then touch the action in the foot ("Siguiente", or "Añadir" and "Guardar" on the last question). A tap on an answer only ticks it. The action has no wax until there is an answer.
+- The first visit has no separate welcome page. The letter is there, folded, under the greeting. A tap unfolds it in its place: the paper opens downward, and the greeting and the top of the paper do not move.
 - A line that comes or goes on the paper opens or closes its own space with a short movement. It never pushes the rest in one jump.
 - A hint that is sometimes there has its space kept when it is not.
 
@@ -80,10 +82,10 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 
 - **Paper** (`.paper`): a straight ruled sheet with a margin line. Stars and tick boxes go in the margin. One shadow (`--lift`).
 - **Sheet** (`.note`): plain paper that comes up from the bottom edge, for one question or a short list. Its top edge has a small handle: a swipe down closes the sheet. Back is on the left of the top edge, close on the right. A tap outside or Escape closes it too. It is built on the Drawer of Base UI (`@base-ui/react`), which does the focus, the scroll lock, the swipe and the phone keyboard. We only give it our paper.
-- **Blank sheet** (`.blank-letter`): the invitation on the welcome. The star sends it when the page opens: it falls like a leaf with gold dust behind it, and lands under the greeting.
+- **Folded letter** (`.unfold`): the letter on the first visit, with two lines of handwriting: "Escribe tu carta a los Reyes". The star sends it when the page opens: it falls like a leaf with gold dust behind it, and lands under the greeting. Then it floats, and the ring shows where to touch. A tap unfolds it: its words go up behind their lines, the paper opens downward, and the first words of the letter come up.
 - **Red dot** (`.dot`): the one shape that means "touch here to go on". It has an icon, and words next to it when the action needs a name.
 - **Errand** (`.errand`): a gift to buy is two lines, the gift with its price and who it is for. The box in the margin ticks it. Only one gift at a time shows the line with the shop and the last day: the next one to buy, or the one the person taps.
-- **Choice list** (`.choice`): a short list with a hand-drawn box. One tap ticks a box.
+- **Choice list** (`.choice`): a short list with a hand-drawn box. One tap ticks a box. The action in the foot sends the answer.
 - **Hand link** (`.penlink`): words with one line under them, for the less important actions.
 - **Wax seal** (`.wax`, `.seal`, `.mini-seal`): the red dot with a crown, for the big moments: the draw, the sealed envelope, a sealed errand.
 - **Envelope** (`.envelope`): the two ceremonies, send and reveal. The small sheet inside has the person's own words on it.

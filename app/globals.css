@@ -529,73 +529,6 @@ a {
   }
 }
 
-/*
- * The blank sheet that starts the journey. It is a small piece of the letter:
- * the same ruled paper and the same margin line, with two lines of handwriting.
- */
-.invite {
-  width: min(100%, 320px);
-  margin-top: var(--s3);
-}
-
-.blank-letter {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 9px 18px 19px 58px;
-  text-align: left;
-  color: var(--ink);
-  font-family: var(--font-hand);
-  font-size: var(--t-title);
-  line-height: var(--rule);
-  border-radius: 4px;
-  background-color: var(--paper);
-  background-image: repeating-linear-gradient(
-    transparent 0 calc(var(--rule) - 1px),
-    var(--rule-line) calc(var(--rule) - 1px) var(--rule)
-  );
-  background-position: 0 9px;
-  box-shadow: var(--lift);
-  --ring: var(--lacre);
-}
-
-.blank-letter::before {
-  content: "";
-  position: absolute;
-  left: 46px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: var(--margin-line);
-}
-
-.blank-letter b {
-  display: block;
-  font-weight: 700;
-}
-
-.invite-last {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--rule);
-}
-
-/* After it lands, the sheet floats: it is light, and it waits. */
-.blank-letter[data-hot="true"] {
-  animation: sheet-float 5.5s ease-in-out infinite;
-}
-
-@keyframes sheet-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1deg);
-  }
-  50% {
-    transform: translateY(-7px) rotate(0.6deg);
-  }
-}
-
 /* ---------- Paper ---------- */
 
 .paper,
@@ -819,6 +752,81 @@ a {
   font-size: var(--t-title);
 }
 
+/*
+ * The folded letter: the first thing a person sees. It is the letter itself,
+ * with only two lines of handwriting. A tap unfolds it in its place: its words
+ * go up behind their lines, the paper opens downward, and the first words of
+ * the letter come up. The paper does not travel.
+ */
+.unfold {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-hand);
+  font-size: var(--t-title);
+  line-height: var(--rule);
+  color: var(--ink);
+}
+
+/* The whole sheet takes the tap. */
+.unfold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.fold-line {
+  display: block;
+  height: var(--rule);
+  overflow: hidden;
+}
+
+.fold-line > b {
+  display: block;
+  font-weight: 700;
+}
+
+.fold-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--rule);
+}
+
+.fold-last .dot {
+  transition: scale var(--quick) var(--ease);
+}
+
+.paper[data-leaving="true"] .fold-line > b {
+  animation: sink 0.18s var(--ease) forwards;
+}
+
+.paper[data-leaving="true"] .fold-last .dot {
+  scale: 0;
+}
+
+@keyframes sink {
+  to {
+    transform: translateY(-120%);
+  }
+}
+
+/* A letter that was just unfolded: its title comes up, and the dot to touch lands. */
+.paper[data-fresh="true"] .paper-title > span {
+  display: block;
+  animation: rise 0.55s var(--ease) both;
+}
+
+.paper[data-fresh="true"] .add-line .dot {
+  animation: land 0.4s var(--pop) 0.3s both;
+}
+
+@keyframes land {
+  from {
+    scale: 0;
+  }
+}
+
 /* ---------- Actions ---------- */
 
 /* The red dot: the one shape that means "touch here to go on". */
@@ -849,6 +857,7 @@ button.dot:disabled {
 
 /* The next thing to touch gets a slow ring. Only one thing at a time. */
 [data-hot="true"] > .dot::after,
+.unfold[data-hot="true"] .dot::after,
 .mini-seal[data-hot="true"]::after,
 .pulse {
   content: "";
@@ -921,6 +930,16 @@ button.dot:disabled {
   font-size: var(--t-small);
   font-weight: 700;
   color: var(--ink);
+}
+
+/* No answer yet: the dot has no wax, so it does not ask for a touch. */
+.seal-small:disabled {
+  color: rgba(35, 32, 28, 0.46);
+  cursor: default;
+}
+
+.seal-small:disabled .dot {
+  background: rgba(35, 32, 28, 0.2);
 }
 
 /* A small action that must not shout: an icon and one word in pencil. */
