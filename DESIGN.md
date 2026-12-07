@@ -65,12 +65,13 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 
 ## Nothing jumps
 
-- Every dialog is a sheet that comes up from the bottom edge of the screen. It has the full width of a phone. On a wide screen it is a dialog in the middle.
-- A sheet with a line to write on is tall: it goes almost to the top of the screen, and its content starts at the top. The phone keyboard comes over the empty bottom part. So the keyboard never covers the question or the action, and the sheet never moves when the keyboard comes or goes.
-- The sheet has one frame for every question: the top edge (48px), a title (36px), two lines of context (52px), a body (144px) and a foot (48px). The body is three answers of 48px, or a line to write on (48px) and two lines for a hint. The frame is the same for a new wish and for a change.
-- The foot does not move. "Borrar" is on its left. The action is on its right. A delete action is never at the top of a sheet.
+- Every dialog is a standard bottom sheet. It comes up from the bottom edge, it has the full width of a phone, and it is as high as its content. On a wide screen it is a dialog in the middle.
+- A sheet has three parts: the top edge (handle, back, close), the content, and the foot. The actions are always in the foot, at the bottom of the sheet: "Borrar" on the left, the action on the right. A delete action is never at the top of a sheet.
+- When the phone keyboard opens, the sheet goes up with it, so the foot is right above the keys. When the keyboard closes, the sheet comes down with it. This is the only time that a sheet changes place.
+- The questions of a wish have one frame: the top edge (48px), a title (36px), two lines of context (52px), a body (144px) and the foot (48px). The body is three answers of 48px, or a line to write on (48px) and two lines for a hint. So the sheet has the same height for every question, for a new wish and for a change.
 - A title is one line. Context and hints can use two lines, so long words are not cut after one line.
-- A short screen (620px or less) uses a smaller frame: one line of context and answers of 44px. The foot stays above the keyboard.
+- A short screen (620px or less) uses a smaller frame: one line of context and answers of 44px.
+- A sheet with a list scrolls in its middle part when the list is long. The top edge and the foot stay.
 - A tap on the blank sheet of the welcome brings the first question up from the bottom. The page behind does not travel. The letter takes the place of the welcome when the first wish is written, while the question sheet is still over the page.
 - A line that comes or goes on the paper opens or closes its own space with a short movement. It never pushes the rest in one jump.
 - A hint that is sometimes there has its space kept when it is not.
@@ -78,7 +79,7 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 ## Objects
 
 - **Paper** (`.paper`): a straight ruled sheet with a margin line. Stars and tick boxes go in the margin. One shadow (`--lift`).
-- **Sheet** (`.note`): plain paper that comes up from the bottom edge, for one question or a short list. Its top edge has a small handle: a pull down closes the sheet. Back is on the left of the top edge, close on the right. A tap outside or Escape closes it too.
+- **Sheet** (`.note`): plain paper that comes up from the bottom edge, for one question or a short list. Its top edge has a small handle: a swipe down closes the sheet. Back is on the left of the top edge, close on the right. A tap outside or Escape closes it too. It is built on the Drawer of Base UI (`@base-ui/react`), which does the focus, the scroll lock, the swipe and the phone keyboard. We only give it our paper.
 - **Blank sheet** (`.blank-letter`): the invitation on the welcome. The star sends it when the page opens: it falls like a leaf with gold dust behind it, and lands under the greeting.
 - **Red dot** (`.dot`): the one shape that means "touch here to go on". It has an icon, and words next to it when the action needs a name.
 - **Errand** (`.errand`): a gift to buy is two lines, the gift with its price and who it is for. The box in the margin ticks it. Only one gift at a time shows the line with the shop and the last day: the next one to buy, or the one the person taps.

@@ -97,7 +97,14 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* The page is one layer. A sheet is outside it, and always above it. */
+.root {
+  isolation: isolate;
+}
+
 body {
+  /* iOS 26: the dark layer of a sheet is placed from the body. */
+  position: relative;
   margin: 0;
   min-height: 100%;
   background: var(--sky-top);
@@ -1109,16 +1116,42 @@ button.dot:disabled {
 
 /* ---------- The sheet: paper that comes up from the bottom edge ---------- */
 
+/*
+ * A standard bottom sheet. It is as high as its content. The handle and the
+ * close cross are at the top, the actions are in the foot. The sheet goes up
+ * with the phone keyboard: --drawer-keyboard-inset is the height that the
+ * keyboard covers. Base UI sets it, and it sets the data attributes too.
+ */
 .note-backdrop {
   position: fixed;
   inset: 0;
   z-index: 10;
+  min-height: 100dvh;
   background: rgba(7, 13, 38, 0.82);
-  /* A finger on the dark layer does not scroll the page behind. */
-  touch-action: none;
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 400ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* A strip of night stays above the sheet. It is smaller on a short screen. */
+/* iOS: the dark layer covers the whole screen, also under the browser bars. */
+@supports (-webkit-touch-callout: none) {
+  .note-backdrop {
+    position: absolute;
+  }
+}
+
+.note-backdrop[data-starting-style],
+.note-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.note-backdrop[data-swiping] {
+  transition-duration: 0ms;
+}
+
+.note-backdrop[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 300ms);
+}
+
 .note-wrap {
   position: fixed;
   inset: 0;
@@ -1126,50 +1159,61 @@ button.dot:disabled {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-top: 24px;
-  padding-top: clamp(16px, calc(100svh - 640px), 72px);
-  pointer-events: none;
 }
 
 /*
- * The sheet has the full width of a phone. The second shadow is more paper
- * below the bottom edge, so no gap shows when the sheet moves.
+ * --bleed is more paper below the bottom edge of the screen, so no gap shows
+ * when the sheet moves. The padding at the bottom grows with the keyboard:
+ * that pushes the foot up, right above the keys.
  */
 .note {
-  pointer-events: auto;
+  --bleed: 3rem;
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: 560px;
-  max-height: 100%;
-  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  max-height: calc(100% - 24px + var(--bleed));
+  margin-bottom: calc(-1 * var(--bleed));
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px) + var(--bleed) + var(--drawer-keyboard-inset, 0px));
   color: var(--ink);
   border-radius: 6px 6px 0 0;
   background: var(--paper);
-  box-shadow:
-    0 -14px 40px rgba(0, 0, 0, 0.36),
-    0 160px 0 var(--paper);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.36);
+  outline: 0;
+  touch-action: none;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+  transition:
+    transform 420ms cubic-bezier(0.32, 0.72, 0, 1),
+    padding-bottom 260ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
 }
 
-/* A tall sheet: the keyboard comes over its empty bottom part. */
-.note[data-tall="true"] {
-  height: 100%;
+.note[data-starting-style],
+.note[data-ending-style] {
+  transform: translateY(calc(100% - var(--bleed) + 2px));
+}
+
+.note[data-ending-style] {
+  transition-duration: calc(var(--drawer-swipe-strength, 1) * 320ms);
+}
+
+.note[data-swiping] {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* The top edge: back on the left, the handle, close on the right. Always 48px. */
 .note-top {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
   height: 48px;
-  margin: 0 -14px;
+  padding: 0 10px;
   color: var(--pencil);
-  background: var(--paper);
-  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .note-handle {
@@ -1185,6 +1229,47 @@ button.dot:disabled {
   place-items: center;
   width: 44px;
   height: 44px;
+}
+
+/* The middle part. It scrolls when its content is long, as a list can be. */
+.note-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* A sheet with no foot (a list) ends with a little more paper. */
+.note:not([data-foot]) .note-body {
+  padding-bottom: 12px;
+}
+
+/*
+ * A sheet with one fixed frame (the questions of a wish) has nothing to
+ * scroll: it is always as high as its content.
+ */
+.note[data-frame] {
+  max-height: none;
+}
+
+.note[data-frame] .note-body {
+  flex: none;
+  overflow: visible;
+  touch-action: none;
+}
+
+/* The foot: delete on the left, the action on the right. It does not move. */
+.note-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  margin-top: 4px;
+  padding: 0 24px;
 }
 
 /* A title is one line, always. */
@@ -1226,10 +1311,9 @@ button.dot:disabled {
 
 /*
  * Every question has the same frame: a title (36px), two lines of context
- * (52px), a body (144px) and a foot (48px). The body is three answers of 48px,
- * or a line to write on (48px) and two lines for a hint. Long words go to a
- * second line, they are not cut. The foot does not move: delete on the left,
- * the action on the right. So nothing changes place between two questions.
+ * (52px) and a body (144px). The body is three answers of 48px, or a line to
+ * write on (48px) and two lines for a hint. Long words go to a second line,
+ * they are not cut. So the sheet has the same height for every question.
  */
 .panes {
   position: relative;
@@ -1269,18 +1353,7 @@ button.dot:disabled {
   color: var(--lacre);
 }
 
-.note-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 48px;
-  margin-top: 8px;
-}
-
-/*
- * A short screen has less room above the keyboard. The frame is smaller, so
- * the foot stays in view: one line of context and rows of 44px.
- */
+/* A short screen: a smaller frame, so more of the sheet is above the keyboard. */
 @media (max-height: 620px) {
   .note-top {
     height: 44px;
@@ -1310,25 +1383,76 @@ button.dot:disabled {
   }
 }
 
+/*
+ * A very low screen (a phone on its side): the sheet cannot be above the
+ * keyboard in one piece. The middle part scrolls to the line with the cursor.
+ */
+@media (max-height: 460px) {
+  .note[data-frame] {
+    max-height: calc(100% - 8px + var(--bleed));
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .note[data-frame] .note-body {
+    flex: 1 1 auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+}
+
 /* On a wide screen the sheet is a dialog in the middle. */
 @media (min-width: 640px) {
+  /* With a keyboard on the screen (a tablet), the dialog is in the middle of the part above it. */
   .note-wrap {
     align-items: center;
     padding: 24px;
+    padding-bottom: calc(24px + var(--drawer-keyboard-inset, 0px));
   }
 
-  .note,
-  .note[data-tall="true"] {
+  .note {
+    --bleed: 0px;
     max-width: 480px;
-    height: auto;
-    max-height: calc(100vh - 48px);
-    padding-bottom: 24px;
+    max-height: 100%;
+    padding-bottom: 16px;
     border-radius: 6px;
     box-shadow: var(--lift);
   }
 
+  .note[data-starting-style],
+  .note[data-ending-style] {
+    transform: translateY(100vh);
+  }
+
   .note-handle {
     visibility: hidden;
+  }
+}
+
+/* A phone on its side: very little room above the keyboard. Less paper around the question. */
+@media (min-width: 640px) and (max-height: 460px) {
+  .note-wrap {
+    padding: 4px;
+    padding-bottom: calc(4px + var(--drawer-keyboard-inset, 0px));
+  }
+
+  .note {
+    padding-bottom: 6px;
+  }
+
+  .note-top {
+    height: 40px;
+  }
+
+  .note-foot {
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note,
+  .note-backdrop {
+    transition-duration: 0ms;
   }
 }
 

@@ -14,7 +14,7 @@
  * a shop in the street, the internet, or "I do not know".
  */
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type PanInfo } from "motion/react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { MIN_GIFTS, SHIPPING_OPTIONS, WISHLIST_GOAL } from "@/lib/config";
 import { buzz, sound } from "@/lib/fx";
 import { euros } from "@/lib/format";
@@ -433,13 +433,33 @@ const HINTS: Partial<Record<Step, string>> = {
 const BAD_LINK = "Ese enlace no vale. Cópialo otra vez.";
 
 /**
+ * Puts the cursor on a line of a sheet. The page must not scroll to the line.
+ * iOS can scroll the page to a line in a sheet that moves, also with
+ * preventScroll. So, only for the focus call, the line is far above the
+ * screen and has no ink. Base UI does the same when a finger taps a line.
+ */
+function takeCursor(input: HTMLInputElement) {
+  const { opacity, transform, transition } = input.style;
+  input.style.transition = "none";
+  input.style.opacity = "0";
+  input.style.transform = "translateY(-2000px)";
+  try {
+    input.focus({ preventScroll: true });
+  } finally {
+    input.style.opacity = opacity;
+    input.style.transform = transform;
+    input.style.transition = transition;
+  }
+}
+
+/**
  * The note for a wish: a new one, or one that is on the letter already.
  *
- * The note is a tall sheet that comes up from the bottom. Every question has
- * the same frame at the top of the sheet: a title, the context, a body (three
- * answers, or a line to write on), and a foot. The foot does not move:
- * "Borrar" on the left for a wish that is on the letter, and the action on the
- * right. The keyboard comes over the empty part below, so nothing jumps.
+ * The note is a bottom sheet. Every question has the same frame: a title, the
+ * context, and a body (three answers, or a line to write on). So the sheet
+ * has the same height for every question. The actions are in the foot of the
+ * sheet: "Borrar" on the left for a wish that is on the letter, and the action
+ * on the right. The sheet goes up with the keyboard and comes down with it.
  *
  * A new wish starts at "what". A wish on the letter starts at "where".
  */
@@ -476,7 +496,14 @@ export function WishNote({
   const [days, setDays] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [canPaste, setCanPaste] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLInputElement | null>(null);
+  // Each question starts with the cursor on its line. The line takes it when
+  // it comes, in the same tap, so a phone opens its keyboard at once.
+  const line = useCallback((input: HTMLInputElement | null) => {
+    if (!input) return;
+    field.current = input;
+    takeCursor(input);
+  }, []);
   // A tick shows for a moment before the note moves on.
   const moving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // The questions move like a strip of film: forward to the left, back to the right.
@@ -503,11 +530,6 @@ export function WishNote({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Each question starts with the cursor on its line.
-  useEffect(() => {
-    if (open) field.current?.focus({ preventScroll: true });
-  }, [open, step]);
-
   const cents = parsePrice(price);
   const over = cents !== null && maxPriceCents > 0 && cents > maxPriceCents;
   const first: Step = wish ? "where" : "what";
@@ -517,6 +539,8 @@ export function WishNote({
     moving.current = undefined;
     buzz(6);
     setError(null);
+    // A question with answers to tap needs no keyboard: close it now.
+    if (next === "where" || next === "when") field.current?.blur();
     setDir(STEPS.indexOf(next) > STEPS.indexOf(step) ? 1 : -1);
     setStep(next);
   }
@@ -593,11 +617,33 @@ export function WishNote({
       open={open}
       title={QUESTIONS[step]}
       showTitle={false}
-      tall
+      frame
       onClose={onClose}
       onBack={before ? () => go(before) : undefined}
+      focusRef={written ? field : undefined}
+      foot={
+        <>
+          {wish ? (
+            <button type="button" className="quiet" onClick={() => onRemove(wish)}>
+              <Trash size={18} />
+              Borrar
+            </button>
+          ) : (
+            <span />
+          )}
+          {written && (
+            <SealSmall
+              type="submit"
+              form="wish-form"
+              icon={step === "shop" ? <Check size={20} /> : <ArrowRight size={20} />}
+            >
+              {step === "shop" ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
+            </SealSmall>
+          )}
+        </>
+      }
     >
-      <form onSubmit={submit} noValidate>
+      <form id="wish-form" onSubmit={submit} noValidate>
         <div className="panes">
           <AnimatePresence initial={false} custom={dir} mode="popLayout">
             <motion.div
@@ -626,7 +672,7 @@ export function WishNote({
                 <div className="pane-write">
                   {step === "what" && (
                     <input
-                      ref={field}
+                      ref={line}
                       id="wish-title"
                       className="hand-input"
                       value={title}
@@ -645,7 +691,7 @@ export function WishNote({
                   {step === "price" && (
                     <div className="field-row" style={{ gridTemplateColumns: "110px auto", justifyContent: "start" }}>
                       <input
-                        ref={field}
+                        ref={line}
                         id="wish-price"
                         className="hand-input num"
                         value={price}
@@ -667,7 +713,7 @@ export function WishNote({
 
                   {step === "shop" && (
                     <input
-                      ref={field}
+                      ref={line}
                       id="wish-shop"
                       className="hand-input"
                       value={place}
@@ -686,7 +732,7 @@ export function WishNote({
                   {step === "link" && (
                     <div className="field-row">
                       <input
-                        ref={field}
+                        ref={line}
                         id="wish-link"
                         className="hand-input"
                         value={link}
@@ -720,22 +766,6 @@ export function WishNote({
           </AnimatePresence>
         </div>
 
-        {/* The foot of the note stays still while the questions slide over it. */}
-        <div className="note-foot">
-          {wish ? (
-            <button type="button" className="quiet" onClick={() => onRemove(wish)}>
-              <Trash size={18} />
-              Borrar
-            </button>
-          ) : (
-            <span />
-          )}
-          {written && (
-            <SealSmall type="submit" icon={step === "shop" ? <Check size={20} /> : <ArrowRight size={20} />}>
-              {step === "shop" ? (wish ? "Guardar" : "Añadir") : "Siguiente"}
-            </SealSmall>
-          )}
-        </div>
       </form>
     </Note>
   );

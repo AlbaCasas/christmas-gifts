@@ -6,8 +6,8 @@
  * SealSmall: a red dot with words next to it, to answer a question.
  * Note: a sheet of paper that comes up from the bottom, for a question or a list.
  */
-import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Drawer } from "@base-ui/react/drawer";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { burstFrom, buzz, sound } from "@/lib/fx";
 import { ArrowLeft, Close, SealCrown } from "./icons";
 
@@ -132,6 +132,7 @@ export function SealSmall({
   onNight = false,
   disabled = false,
   type = "button",
+  form,
   onClick,
 }: {
   children: ReactNode;
@@ -139,11 +140,14 @@ export function SealSmall({
   onNight?: boolean;
   disabled?: boolean;
   type?: "button" | "submit";
+  /** The id of the form that this action sends, when the action is outside it. */
+  form?: string;
   onClick?: () => void;
 }) {
   return (
     <button
       type={type}
+      form={form}
       className={onNight ? "seal-small on-night" : "seal-small"}
       disabled={disabled}
       onClick={() => {
@@ -160,96 +164,65 @@ export function SealSmall({
 /**
  * A sheet of paper that comes up from the bottom edge of the screen.
  *
- * On a phone it has the full width, and its content starts at the top of the
- * sheet. A tall sheet goes almost to the top of the screen: the keyboard comes
- * over its empty bottom part, so the question and the actions do not move.
- * A sheet that is not tall is as high as its content.
+ * It is a standard bottom sheet: it is as high as its content, the handle and
+ * the close cross are at the top, and the actions are in the foot. When the
+ * phone keyboard opens, the sheet goes up with it, so the foot stays right
+ * above the keyboard. The middle part scrolls when its content is long.
  * On a wide screen the sheet is a dialog in the middle.
  *
- * It closes with the cross, with Escape, with a tap outside, or with a pull
- * down on its top edge.
+ * It closes with the cross, with Escape, with a tap outside, or with a swipe
+ * down. Base UI does the focus, the scroll lock, the swipe and the keyboard.
  */
 export function Note({
   open,
   title,
   showTitle = true,
-  tall = false,
+  frame = false,
   onClose,
   onBack,
+  foot,
+  focusRef,
   children,
 }: {
   open: boolean;
   title: string;
   /** False when the content writes its own title. */
   showTitle?: boolean;
-  /** For a sheet with a line to write on. The keyboard needs the room. */
-  tall?: boolean;
+  /** True when the content has one fixed height. Then the middle part does not scroll. */
+  frame?: boolean;
   onClose: () => void;
   /** Shows an arrow to go to the question before this one. */
   onBack?: () => void;
+  /** The actions. They stay at the bottom of the sheet, above the keyboard. */
+  foot?: ReactNode;
+  /** The line to write on, if the sheet has one. It gets the cursor. */
+  focusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
-  const slip = useRef<HTMLDivElement>(null);
-  const pull = useDragControls();
-  // A dialog in the middle of a wide screen. Read when the sheet opens.
-  const wide = open && typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches;
-
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    slip.current?.focus({ preventScroll: true });
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-      previous?.focus?.({ preventScroll: true });
-    };
-  }, [open, onClose]);
-
-  const away = wide ? "70vh" : "100%";
-
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            key="backdrop"
-            className="note-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-            onClick={onClose}
-          />
-          <div key="wrap" className="note-wrap">
-            <motion.div
-              ref={slip}
+    <Drawer.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <Drawer.VirtualKeyboardProvider>
+        <Drawer.Portal>
+          <Drawer.Backdrop className="note-backdrop" />
+          <Drawer.Viewport className="note-wrap">
+            <Drawer.Popup
               className="note"
-              data-tall={tall}
-              role="dialog"
-              aria-modal="true"
+              data-frame={frame || undefined}
+              data-foot={foot !== undefined || undefined}
               aria-label={title}
-              tabIndex={-1}
-              initial={{ y: away }}
-              animate={{ y: 0 }}
-              exit={{ y: away, transition: { duration: 0.26, ease: [0.4, 0, 1, 1] } }}
-              transition={{ type: "spring", stiffness: 330, damping: 36 }}
-              drag={wide ? false : "y"}
-              dragControls={pull}
-              dragListener={false}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0, bottom: 1 }}
-              dragTransition={{ bounceStiffness: 520, bounceDamping: 44 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+              initialFocus={() => {
+                const line = focusRef?.current;
+                // The line took the cursor when it came. Do not move it again.
+                if (line && document.activeElement === line) return false;
+                return line ?? true;
               }}
             >
-              {/* The top edge: the person can pull the sheet down from here. */}
-              <div className="note-top" onPointerDown={(event) => !wide && pull.start(event)}>
+              <div className="note-top">
                 {onBack ? (
                   <button type="button" className="note-icon" onClick={onBack} aria-label="Pregunta anterior">
                     <ArrowLeft />
@@ -258,17 +231,20 @@ export function Note({
                   <span />
                 )}
                 <span className="note-handle" aria-hidden="true" />
-                <button type="button" className="note-icon" onClick={onClose} aria-label="Cerrar">
+                <Drawer.Close className="note-icon" aria-label="Cerrar">
                   <Close />
-                </button>
+                </Drawer.Close>
               </div>
-              {showTitle && <h2>{title}</h2>}
-              {children}
-            </motion.div>
-          </div>
-        </>
-      )}
-    </AnimatePresence>
+              <Drawer.Content className="note-body">
+                {showTitle && <h2>{title}</h2>}
+                {children}
+              </Drawer.Content>
+              {foot !== undefined && <div className="note-foot">{foot}</div>}
+            </Drawer.Popup>
+          </Drawer.Viewport>
+        </Drawer.Portal>
+      </Drawer.VirtualKeyboardProvider>
+    </Drawer.Root>
   );
 }
 

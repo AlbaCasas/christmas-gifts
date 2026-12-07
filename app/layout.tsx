@@ -44,7 +44,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={`${hand.variable} ${display.variable} ${text.variable}`}>
-      <body>{children}</body>
+      <body>
+        {/* The page has its own layer, so a sheet is always above all of it. */}
+        <div className="root">{children}</div>
+      </body>
     </html>
   );
 }
