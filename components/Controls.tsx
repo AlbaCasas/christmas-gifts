@@ -203,7 +203,11 @@ export function Note({
     <Drawer.Root
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (next) return;
+        // The cursor leaves the line before the sheet goes away. A phone can keep it on screen if not.
+        const active = document.activeElement;
+        if (active instanceof HTMLInputElement) active.blur();
+        onClose();
       }}
     >
       <Drawer.VirtualKeyboardProvider>

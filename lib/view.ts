@@ -1,4 +1,5 @@
 /** Builds the data each screen needs from the database rows. Server code only. */
+import { fairness, type Fairness } from "./fairness";
 import { allocate, type AllocResult } from "./allocate.ts";
 import { MAX_GIFTS, MIN_GIFTS, WISHLIST_GOAL } from "./config.ts";
 import { euros } from "./format.ts";
@@ -168,6 +169,8 @@ export type AdminData = {
   blockers: string[];
   /** Things the admin should know. They do not stop the draw. */
   notes: string[];
+  /** After the draw: how fair it is, from 0 to 100. */
+  fairness: Fairness | null;
   /** Who buys what. The screen hides it until the admin asks. */
   secret: { buyer: string; owner: string; title: string; priceCents: number; bought: boolean }[];
 };
@@ -245,6 +248,7 @@ export async function loadAdmin(withSecret = false): Promise<AdminData> {
     waitingFor,
     blockers,
     notes,
+    fairness: drawn ? fairness(view) : null,
     secret: gifts
       .filter((g) => withSecret && g.buyerId)
       .map((g) => ({

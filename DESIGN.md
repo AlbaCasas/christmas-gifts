@@ -74,7 +74,8 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 - A sheet with a list scrolls in its middle part when the list is long. The top edge and the foot stay.
 - A sheet opens only when the person taps an action. No sheet opens by itself when a page opens.
 - Every question works the same way: give an answer, then touch the action in the foot ("Siguiente", or "Añadir" and "Guardar" on the last question). A tap on an answer only ticks it. The action has no wax until there is an answer.
-- The first visit has no separate welcome page. The letter is there, folded, under the greeting. A tap unfolds it in its place: the paper opens downward, and the greeting and the top of the paper do not move.
+- The first visit shows the welcome: a large greeting and one card, "Escribe tu carta a los Reyes". A tap shows the letter. The two pages move sideways, as a page that turns. All other pages travel up and down.
+- The way to send the letter is always in view. When the letter is ready, the envelope waits in a dock at the bottom edge of the screen, with the words "Enviar la carta" and "Mantén pulsado". A hold makes the envelope grow and go to the middle of the screen.
 - A line that comes or goes on the paper opens or closes its own space with a short movement. It never pushes the rest in one jump.
 - A hint that is sometimes there has its space kept when it is not.
 
@@ -82,7 +83,9 @@ Next loads the fonts early (`app/layout.tsx`) and gives each one a fallback of t
 
 - **Paper** (`.paper`): a straight ruled sheet with a margin line. Stars and tick boxes go in the margin. One shadow (`--lift`).
 - **Sheet** (`.note`): plain paper that comes up from the bottom edge, for one question or a short list. Its top edge has a small handle: a swipe down closes the sheet. Back is on the left of the top edge, close on the right. A tap outside or Escape closes it too. It is built on the Drawer of Base UI (`@base-ui/react`), which does the focus, the scroll lock, the swipe and the phone keyboard. We only give it our paper.
-- **Folded letter** (`.unfold`): the letter on the first visit, with two lines of handwriting: "Escribe tu carta a los Reyes". The star sends it when the page opens: it falls like a leaf with gold dust behind it, and lands under the greeting. Then it floats, and the ring shows where to touch. A tap unfolds it: its words go up behind their lines, the paper opens downward, and the first words of the letter come up.
+- **Welcome card** (`.blank-letter`): a plain card with one sentence and the red dot. It floats a little.
+- **Send dock** (`.send-dock`): a band at the bottom edge of the screen, in the color of the ground. It holds the small envelope and its words. The letter scrolls behind it.
+- **Fairness score** (admin, after the draw): a number from 0 to 100 and one word. 70 points are for the money (every person spends the same part of their own budget) and 30 points are for the gifts (every person gets the same number). Below it, one row for each person: what they spend, their budget, and a bar.
 - **Red dot** (`.dot`): the one shape that means "touch here to go on". It has an icon, and words next to it when the action needs a name.
 - **Errand** (`.errand`): a gift to buy is two lines, the gift with its price and who it is for. The box in the margin ticks it. Only one gift at a time shows the line with the shop and the last day: the next one to buy, or the one the person taps.
 - **Choice list** (`.choice`): a short list with a hand-drawn box. One tap ticks a box. The action in the foot sends the answer.

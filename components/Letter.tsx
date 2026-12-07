@@ -15,14 +15,14 @@
  */
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, type PanInfo } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { MIN_GIFTS, SHIPPING_OPTIONS, WISHLIST_GOAL } from "@/lib/config";
 import { buzz, sound } from "@/lib/fx";
 import { euros } from "@/lib/format";
 import { isLate, parseLink, parsePrice, type Day } from "@/lib/rules";
 import type { WishView } from "@/lib/view";
 import { Note, SealSmall, TickBox } from "./Controls";
-import { ArrowRight, Check, Plus, Quill, Trash, WishStar } from "./icons";
-import { FromStar } from "./Invitation";
+import { ArrowRight, Check, Plus, Trash, WishStar } from "./icons";
 import { HoldToSend } from "./Rituals";
 
 /** What a wish still needs, in one short line. A wish that is ready needs no words. */
@@ -218,9 +218,6 @@ function GoneRow({ onUndo }: { onUndo: () => void }) {
   );
 }
 
-/** The height of the folded letter: the top edge, two lines of handwriting, one empty line. */
-const FOLDED = 142;
-
 export function Letter({
   name,
   wishes,
@@ -233,9 +230,6 @@ export function Letter({
   onUndo,
   onSeal,
   onFlown,
-  folded = false,
-  onUnfold,
-  onDepart,
 }: {
   name: string;
   wishes: WishView[];
@@ -252,33 +246,13 @@ export function Letter({
   onSeal: () => void;
   /** The envelope reached the star: show the next scene. */
   onFlown: () => void;
-  /** The first visit: the letter is a folded sheet that the star sends. */
-  folded?: boolean;
-  /** The person taps the folded sheet. */
-  onUnfold?: () => void;
-  /** The folded sheet leaves the star now. */
-  onDepart?: () => void;
 }) {
   const settled = useSettled();
-  // The folded sheet is in its place and waits for a tap.
-  const [landed, setLanded] = useState(false);
-  // The words of the folded sheet go away, then the sheet opens.
-  const [leaving, setLeaving] = useState(false);
-  // True from the tap until the sheet is open. The paper cuts what is below its edge.
-  const [unfolding, setUnfolding] = useState(false);
-  // True for a letter that was unfolded in this visit: its first words come up.
-  const [fresh, setFresh] = useState(false);
-  const unfoldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(unfoldTimer.current), []);
-
-  function unfold() {
-    if (leaving) return;
-    setLeaving(true);
-    setUnfolding(true);
-    setFresh(true);
-    unfoldTimer.current = setTimeout(() => onUnfold?.(), 170);
-  }
-
+  // The envelope is on the page body. That exists only in the browser.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  // The seal is set: the place of the envelope goes down, out of the screen.
+  const [sealed, setSealed] = useState(false);
   // The wish that shows its bin. Only one at a time.
   const [swiped, setSwiped] = useState<string | null>(null);
   // Once on each device, the first wish moves a little: it shows that a swipe deletes.
@@ -310,38 +284,11 @@ export function Letter({
   return (
     <>
       <div className="fades">
-        <FromStar active={folded} floating={folded && landed && !leaving} onDepart={() => onDepart?.()} onLand={() => setLanded(true)}>
-        <motion.article
+        <article
           className="paper"
-          aria-label={folded ? "Tu carta" : `Tu carta. ${gold} de ${wishes.length} regalos listos.`}
-          data-leaving={leaving && folded}
-          data-fresh={fresh}
-          initial={false}
-          animate={{ height: folded ? FOLDED : "auto" }}
-          transition={{ type: "spring", stiffness: 190, damping: 27 }}
-          style={{ overflow: unfolding ? "hidden" : undefined }}
-          onAnimationComplete={() => setUnfolding(false)}
+          aria-label={`Tu carta. ${gold} de ${wishes.length} regalos listos.`}
         >
-          {folded ? (
-            // Two lines of handwriting, in the place where the letter starts.
-            <button type="button" className="unfold" data-hot={landed && !leaving} onClick={unfold}>
-              <span className="fold-line">
-                <b>Escribe tu carta</b>
-              </span>
-              <span className="fold-last">
-                <span className="fold-line">
-                  <b>a los Reyes</b>
-                </span>
-                <span className="dot" aria-hidden="true">
-                  <Quill size={20} />
-                </span>
-              </span>
-            </button>
-          ) : (
-            <>
-          <h2 className="paper-title">
-            <span>Queridos Reyes Magos:</span>
-          </h2>
+          <h2 className="paper-title">Queridos Reyes Magos:</h2>
 
           <ol>
             <AnimatePresence initial={false}>
@@ -380,32 +327,42 @@ export function Letter({
             <br />
             <b>{name}</b>
           </p>
-            </>
-          )}
-        </motion.article>
-        </FromStar>
+        </article>
       </div>
 
       {/* The envelope comes when the letter can be sent. Before that, each wish says what it needs. */}
-      <AnimatePresence initial={false}>
-        {missing <= 0 && (
-          <motion.div
-            key="send"
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            exit={{ scale: 0 }}
-            transition={{ type: "spring", stiffness: 260, damping: 22, delay: 0.3 }}
-          >
-            <HoldToSend
-              label="Mantén pulsado para enviar"
-              hot
-              lines={wishes.map((w) => w.title)}
-              onSeal={onSeal}
-              onFlown={onFlown}
-            />
-          </motion.div>
+      {/*
+       * The envelope waits at the bottom edge of the screen, always in view.
+       * It is on the page body, so it stays there while the letter scrolls.
+       */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {ready && (
+              <motion.div
+                key="send"
+                className="send-dock"
+                initial={{ y: "130%" }}
+                animate={{ y: sealed ? "130%" : 0 }}
+                exit={{ y: "130%" }}
+                transition={{ type: "spring", stiffness: 260, damping: 26, delay: sealed ? 0 : 0.3 }}
+              >
+                <HoldToSend
+                  title="Enviar la carta"
+                  label="Mantén pulsado"
+                  hot
+                  lines={wishes.map((w) => w.title)}
+                  onSeal={() => {
+                    setSealed(true);
+                    onSeal();
+                  }}
+                  onFlown={onFlown}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
         )}
-      </AnimatePresence>
     </>
   );
 }
@@ -608,6 +565,8 @@ export function WishNote({
   function finish(url: string | null, shippingDays: number | null, shop: string | null) {
     if (sent.current) return;
     sent.current = true;
+    // The cursor leaves the line now, so the phone does not keep it on screen.
+    field.current?.blur();
     if (wish) return onSave(wish, url, shippingDays, shop);
     onAdd(title, price, url ?? undefined, shippingDays ?? undefined, shop ?? undefined);
   }
@@ -657,7 +616,7 @@ export function WishNote({
   const before = step === first ? null : BEFORE[step];
   const context =
     step === "what"
-      ? "Un regalo cada vez. Luego añades más."
+      ? "Un regalo cada vez. Di la marca, el modelo, la talla o el color."
       : `${title.trim()}${step !== "price" && cents ? `, ${euros(cents)}` : ""}`;
   const hint = error ?? (step === "price" && over ? `Pasa del máximo de ${euros(maxPriceCents)}, pero vale.` : HINTS[step]) ?? " ";
   const written = step === "what" || step === "price" || step === "shop" || step === "link";
@@ -734,7 +693,7 @@ export function WishNote({
                         setTitle(e.target.value);
                         setError(null);
                       }}
-                      placeholder="Unas zapatillas, un libro…"
+                      placeholder="Zapatillas Adidas Samba, talla 38"
                       aria-label={QUESTIONS.what}
                       maxLength={80}
                       enterKeyHint="next"

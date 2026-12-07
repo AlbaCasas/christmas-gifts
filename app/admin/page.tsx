@@ -115,6 +115,8 @@ export default async function AdminPage({ searchParams }: Props) {
           notes={data.notes}
           secret={data.secret}
           showSecret={showSecret}
+          people={people}
+          fairness={data.fairness}
           bought={bought}
           total={total}
           peopleCount={people.length}

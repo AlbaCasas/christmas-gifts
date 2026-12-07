@@ -20,11 +20,12 @@ import { drawPool, giftStatus, parseLink, parsePrice, shopName } from "@/lib/rul
 import type { ErrandView, JourneyData, WishView } from "@/lib/view";
 import { Note } from "./Controls";
 import { Errands } from "./Errands";
+import { Quill } from "./icons";
 import { Letter, WishNote } from "./Letter";
 import { Summons } from "./Rituals";
 import { Countdown, Scene, Stage, TopBar } from "./Scene";
 
-type SceneName = "letter" | "sent" | "summons" | "errands" | "waiting" | "blank";
+type SceneName = "welcome" | "letter" | "sent" | "summons" | "errands" | "waiting" | "blank";
 
 type WishChange =
   | { kind: "add"; wish: WishView }
@@ -62,7 +63,7 @@ function applyWishChange(wishes: WishView[], change: WishChange): WishView[] {
 }
 
 /** The order of the journey. A later scene comes from below, an earlier one from above. */
-const ORDER: SceneName[] = ["letter", "sent", "summons", "errands", "waiting", "blank"];
+const ORDER: SceneName[] = ["welcome", "letter", "sent", "summons", "errands", "waiting", "blank"];
 
 /**
  * A scene change is one movement, like a scroll: the old page leaves at one
@@ -70,10 +71,17 @@ const ORDER: SceneName[] = ["letter", "sent", "summons", "errands", "waiting", "
  */
 const screen = () => (typeof window === "undefined" ? 900 : window.innerHeight);
 const travel = { type: "spring" as const, stiffness: 170, damping: 26 };
+/**
+ * Pages travel up and down, like the caravan. One step is different: from the
+ * welcome to the letter the pages move sideways, as a page that turns. Nothing
+ * goes up to the star there.
+ */
+type Move = { dir: number; side: boolean };
 const page = {
-  from: (dir: number) => ({ y: dir * screen() }),
-  here: { y: 0, transition: travel },
-  gone: (dir: number) => ({ y: -dir * screen(), transition: travel }),
+  from: ({ dir, side }: Move) => (side ? { x: `${dir * 100}vw`, y: 0 } : { x: 0, y: dir * screen() }),
+  here: { x: 0, y: 0, transition: travel },
+  gone: ({ dir, side }: Move) =>
+    side ? { x: `${-dir * 100}vw`, transition: travel } : { y: -dir * screen(), transition: travel },
 };
 
 export function Journey({ data }: { data: JourneyData }) {
@@ -126,13 +134,10 @@ export function Journey({ data }: { data: JourneyData }) {
   const boughtCount = errands.filter((e) => e.bought).length;
   const allBought = errands.length > 0 && boughtCount === errands.length;
 
-  // The first visit: the letter is a folded sheet. A tap unfolds it in its place.
-  const folded = !drawn && !sent && !ritual && wishes.length === 0 && !started;
-
   let scene: SceneName;
   if (!drawn) {
     // The letter stays until its envelope reaches the star.
-    scene = ritual ? "letter" : sent ? "sent" : "letter";
+    scene = ritual ? "letter" : sent ? "sent" : wishes.length === 0 && !started ? "welcome" : "letter";
   } else if (data.isChild || data.errands.length === 0) {
     scene = "waiting";
   } else if (revealed === null) {
@@ -144,7 +149,7 @@ export function Journey({ data }: { data: JourneyData }) {
   let progress: number;
   if (!drawn) {
     const written = Math.min(wishes.filter((w) => w.status === "ok").length, WISHLIST_GOAL);
-    progress = scene === "sent" ? 0.5 : folded ? 0.02 : 0.06 + (0.34 * written) / WISHLIST_GOAL;
+    progress = scene === "sent" ? 0.5 : scene === "welcome" ? 0.02 : 0.06 + (0.34 * written) / WISHLIST_GOAL;
   } else if (scene === "waiting") {
     progress = data.daysLeft === 0 ? 1 : 0.74;
   } else {
@@ -153,9 +158,14 @@ export function Journey({ data }: { data: JourneyData }) {
 
   // Forward in the journey, the next page comes from below. Back, from above.
   const lastScene = useRef(scene);
-  const dir = useRef(1);
-  if (lastScene.current !== scene) dir.current = ORDER.indexOf(scene) >= ORDER.indexOf(lastScene.current) ? 1 : -1;
-  const sceneMotion = { variants: page, custom: dir.current, initial: "from", animate: "here", exit: "gone" };
+  const move = useRef<Move>({ dir: 1, side: false });
+  if (lastScene.current !== scene) {
+    move.current = {
+      dir: ORDER.indexOf(scene) >= ORDER.indexOf(lastScene.current) ? 1 : -1,
+      side: scene === "welcome" || lastScene.current === "welcome",
+    };
+  }
+  const sceneMotion = { variants: page, custom: move.current, initial: "from", animate: "here", exit: "gone" };
 
   // Each scene starts at the top of the page.
   useEffect(() => {
@@ -311,11 +321,37 @@ export function Journey({ data }: { data: JourneyData }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Scene progress={progress} flare={flare} dim={onPaper && !folded} />
+      <Scene progress={progress} flare={flare} dim={onPaper} />
 
       <Stage>
         <TopBar />
-        <AnimatePresence mode="popLayout" initial={false} custom={dir.current}>
+        <AnimatePresence mode="popLayout" initial={false} custom={move.current}>
+          {scene === "welcome" && (
+            <motion.section key="welcome" className="hero" {...sceneMotion}>
+              <h1 className="display">Hola, {data.name}</h1>
+              <Countdown days={data.daysLeft} />
+              {/* A tap shows the letter. No question opens by itself. */}
+              <motion.button
+                type="button"
+                className="blank-letter"
+                data-hot="true"
+                onClick={() => {
+                  buzz(10);
+                  sound.tick();
+                  setStarted(true);
+                }}
+                animate={{ y: [0, -6, 0] }}
+                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+                whileTap={{ scale: 0.97 }}
+              >
+                Escribe tu carta a los Reyes
+                <span className="dot" aria-hidden="true">
+                  <Quill size={24} />
+                </span>
+              </motion.button>
+            </motion.section>
+          )}
+
           {scene === "letter" && (
             <motion.section key="letter" {...sceneMotion}>
               <div className="greeting fades">
@@ -340,13 +376,6 @@ export function Journey({ data }: { data: JourneyData }) {
                 onUndo={restore}
                 onSeal={send}
                 onFlown={endRitual}
-                folded={folded}
-                onDepart={flareStar}
-                onUnfold={() => {
-                  buzz(10);
-                  sound.tick();
-                  setStarted(true);
-                }}
               />
             </motion.section>
           )}

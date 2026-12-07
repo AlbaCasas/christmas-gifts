@@ -83,12 +83,16 @@ function starPoint(): { x: number; y: number } {
 }
 
 export function HoldToSend({
+  title,
   label,
   hot,
   lines,
   onSeal,
   onFlown,
 }: {
+  /** What the envelope does, in two or three words. */
+  title: string;
+  /** How to do it. */
   label: string;
   /** True when this is the next thing to touch. The envelope then shows the gesture by itself. */
   hot: boolean;
@@ -101,6 +105,9 @@ export function HoldToSend({
 }) {
   const still = useReducedMotion();
   const trigger = useRef<HTMLButtonElement>(null);
+  const envelope = useRef<HTMLSpanElement>(null);
+  // How small the waiting envelope is, next to the big one.
+  const small = useRef(SMALL);
   const sealRef = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const state = useRef({ holding: false, done: false, start: 0, from: 0 });
@@ -136,7 +143,7 @@ export function HoldToSend({
   const scale = useTransform(() => {
     // The envelope gives a little when the crown is pressed in, then gets small as it flies away.
     const press = 1 - 0.05 * Math.sin(Math.PI * span(hold.get(), SEAL_SET, 1));
-    return (1 - (1 - SMALL) * settle()) * press * (1 - 0.95 * flight.get() ** 1.4);
+    return (1 - (1 - small.current) * settle()) * press * (1 - 0.95 * flight.get() ** 1.4);
   });
   const rotate = useTransform(() => {
     // It leans back before it leaves, then points where it goes.
@@ -226,11 +233,12 @@ export function HoldToSend({
   }
 
   function measure() {
-    const box = trigger.current?.getBoundingClientRect();
+    // The small envelope waits at the bottom edge of the screen. Its real size is measured.
+    const box = envelope.current?.getBoundingClientRect();
     if (!box) return;
     const middle = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    // The small envelope sits at the bottom of its button.
-    const smallY = box.bottom - (156 * SMALL) / 2;
+    small.current = box.width / 236;
+    const smallY = box.top + box.height / 2;
     from.current = { x: box.left + box.width / 2 - middle.x, y: smallY - middle.y };
     // The big envelope waits above the finger, so the hand never covers it.
     const restY = Math.max(190, Math.min(window.innerHeight * 0.42, smallY - 250));
@@ -307,8 +315,7 @@ export function HoldToSend({
         type="button"
         className="send-trigger"
         data-hot={hot && !active}
-        aria-label={label}
-        style={{ opacity: active ? 0 : undefined }}
+        aria-label={`${title}. ${label}`}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture?.(event.pointerId);
           begin();
@@ -320,28 +327,26 @@ export function HoldToSend({
         onClick={onClick}
         onContextMenu={(event) => event.preventDefault()}
       >
-        <span className="send-envelope" aria-hidden="true">
-          <EnvelopeShell
-            letter={<div className="envelope-letter">{letter}</div>}
-            flap={<div className="envelope-flap" style={{ transform: `rotateX(${FLAP_OPEN}deg)` }} />}
-          />
+        <span className="send-box" aria-hidden="true">
+          <span ref={envelope} className="send-envelope" style={{ opacity: active ? 0 : undefined }}>
+            <EnvelopeShell
+              letter={<div className="envelope-letter">{letter}</div>}
+              flap={<div className="envelope-flap" style={{ transform: `rotateX(${FLAP_OPEN}deg)` }} />}
+            />
+          </span>
+        </span>
+        {/* The words say what the envelope does. The small ring fills in a loop: it shows that a hold is needed. */}
+        <span className="send-words" data-done={sealed} aria-hidden="true">
+          <b>{title}</b>
+          <span className="seal-label hold-label" data-nudge={nudge} data-hot={hot && !active}>
+            <svg className="hold-hint" width="18" height="18" viewBox="0 0 22 22">
+              <circle cx="11" cy="11" r="8" />
+              <motion.circle cx="11" cy="11" r="8" style={{ strokeDashoffset: hintOffset }} />
+            </svg>
+            {label}
+          </span>
         </span>
       </button>
-
-      {/* The small ring fills in a loop: it shows that a hold is needed. */}
-      <p
-        className="seal-label hold-label"
-        data-nudge={nudge}
-        data-hot={hot && !active}
-        data-done={sealed}
-        aria-live="polite"
-      >
-        <svg className="hold-hint" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-          <circle cx="11" cy="11" r="8" />
-          <motion.circle cx="11" cy="11" r="8" style={{ strokeDashoffset: hintOffset }} />
-        </svg>
-        {label}
-      </p>
 
       {/* On the page body, so no moving parent can shift it. */}
       {active &&

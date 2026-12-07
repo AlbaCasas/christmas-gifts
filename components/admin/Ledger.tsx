@@ -448,6 +448,8 @@ export function DrawPaper({
   notes,
   secret,
   showSecret,
+  people,
+  fairness,
   bought,
   total,
   peopleCount,
@@ -458,6 +460,8 @@ export function DrawPaper({
   notes: string[];
   secret: AdminData["secret"];
   showSecret: boolean;
+  people: AdminPerson[];
+  fairness: AdminData["fairness"];
   bought: number;
   total: number;
   peopleCount: number;
@@ -537,6 +541,47 @@ export function DrawPaper({
   return (
     <motion.article className="paper paper-gap" {...paperIn(0.3)}>
       <h2 className="paper-title">Reparto hecho</h2>
+
+      {/* How fair the draw is: one number, and the two facts behind it. */}
+      {fairness && (
+        <div className="ledger-row" data-score={fairness.word}>
+          <span className="written">
+            <b>{fairness.word}</b>
+          </span>
+          <span className="written num">{fairness.score} de 100</span>
+          <span className="pencil">
+            {fairness.spendMin === fairness.spendMax
+              ? `Cada persona gasta el ${fairness.spendMax} % de su presupuesto.`
+              : `Cada persona gasta entre el ${fairness.spendMin} % y el ${fairness.spendMax} % de su presupuesto.`}{" "}
+            {fairness.receiveMin === fairness.receiveMax
+              ? `Cada una recibe ${count(fairness.receiveMax, "regalo", "regalos")}.`
+              : `Cada una recibe entre ${fairness.receiveMin} y ${fairness.receiveMax} regalos.`}
+          </span>
+        </div>
+      )}
+
+      {/* What each person spends, next to their own budget. */}
+      <h3 className="ledger-head">Lo que gasta cada persona</h3>
+      <ul>
+        {people
+          .filter((person) => !person.isChild)
+          .map((person) => {
+            const part = person.budgetCents > 0 ? person.spendsCents / person.budgetCents : 0;
+            return (
+              <li key={person.id} className="ledger-row">
+                <span className="written">{person.name}</span>
+                <span className="written num">
+                  {euros(person.spendsCents)} de {euros(person.budgetCents)}
+                </span>
+                <span className="ledger-bar ledger-share" data-over={part > 1} aria-hidden="true">
+                  <i style={{ width: `${Math.min(100, part * 100)}%` }} />
+                </span>
+              </li>
+            );
+          })}
+      </ul>
+
+      <h3 className="ledger-head">Las compras</h3>
       <p className="pencil">
         {bought} de {count(total, "regalo comprado", "regalos comprados")}
       </p>
@@ -545,7 +590,7 @@ export function DrawPaper({
       </div>
 
       {showSecret && (
-        <ul>
+        <ul className="ledger-secret">
           {secret.map((row, i) => (
             <li key={i} className="ledger-row">
               <span className="written">{row.buyer}</span>
@@ -575,7 +620,13 @@ export function DrawPaper({
           disabled={pending}
           onClick={() => (confirm === "again" ? draw() : setConfirm("again"))}
         >
-          {pending && confirm === null ? "Repartiendo" : confirm === "again" ? "Sí, repetir y borrar el actual" : "Repetir reparto"}
+          {pending && confirm === null
+            ? "Repartiendo"
+            : confirm === "again"
+              ? bought > 0
+                ? `Sí, repartir otra vez. Se pierden ${count(bought, "compra marcada", "compras marcadas")}`
+                : "Sí, repartir otra vez"
+              : "Repartir otra vez"}
         </button>
         <button
           type="button"

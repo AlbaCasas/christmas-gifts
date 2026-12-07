@@ -386,8 +386,8 @@ a {
   padding: 14px 18px 150px;
   display: flex;
   flex-direction: column;
-  /* Pages come in and go out at the top and bottom edges. */
-  overflow-y: clip;
+  /* Pages come in and go out at the edges. */
+  overflow: clip;
 }
 
 .topbar {
@@ -752,79 +752,25 @@ a {
   font-size: var(--t-title);
 }
 
-/*
- * The folded letter: the first thing a person sees. It is the letter itself,
- * with only two lines of handwriting. A tap unfolds it in its place: its words
- * go up behind their lines, the paper opens downward, and the first words of
- * the letter come up. The paper does not travel.
- */
-.unfold {
-  display: block;
-  width: 100%;
-  text-align: left;
-  font-family: var(--font-hand);
-  font-size: var(--t-title);
-  line-height: var(--rule);
-  color: var(--ink);
-}
-
-/* The whole sheet takes the tap. */
-.unfold::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.fold-line {
-  display: block;
-  height: var(--rule);
-  overflow: hidden;
-}
-
-.fold-line > b {
-  display: block;
-  font-weight: 700;
-}
-
-.fold-last {
+/* The card on the welcome page: one sentence and the dot to touch. */
+.blank-letter {
+  width: min(100%, 320px);
+  margin-top: var(--s3);
+  padding: 18px 18px 18px 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: var(--rule);
-}
-
-.fold-last .dot {
-  transition: scale var(--quick) var(--ease);
-}
-
-.paper[data-leaving="true"] .fold-line > b {
-  animation: sink 0.18s var(--ease) forwards;
-}
-
-.paper[data-leaving="true"] .fold-last .dot {
-  scale: 0;
-}
-
-@keyframes sink {
-  to {
-    transform: translateY(-120%);
-  }
-}
-
-/* A letter that was just unfolded: its title comes up, and the dot to touch lands. */
-.paper[data-fresh="true"] .paper-title > span {
-  display: block;
-  animation: rise 0.55s var(--ease) both;
-}
-
-.paper[data-fresh="true"] .add-line .dot {
-  animation: land 0.4s var(--pop) 0.3s both;
-}
-
-@keyframes land {
-  from {
-    scale: 0;
-  }
+  gap: var(--s4);
+  text-align: left;
+  color: var(--ink);
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: var(--lift);
+  --ring: var(--lacre);
 }
 
 /* ---------- Actions ---------- */
@@ -857,7 +803,6 @@ button.dot:disabled {
 
 /* The next thing to touch gets a slow ring. Only one thing at a time. */
 [data-hot="true"] > .dot::after,
-.unfold[data-hot="true"] .dot::after,
 .mini-seal[data-hot="true"]::after,
 .pulse {
   content: "";
@@ -1489,35 +1434,80 @@ button.dot:disabled {
   transform: translateY(calc(var(--sending, 0) * -110vh));
 }
 
-.send {
+/*
+ * The envelope waits in a dock at the bottom edge of the screen, so the way
+ * to send the letter is always in view. The dock has the color of the ground.
+ * The letter sticks out above its top edge. A hold makes the envelope grow
+ * and go to the middle of the screen.
+ */
+.send-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--s3);
-  margin-top: 34px;
-  text-align: center;
+  justify-content: center;
+  padding: 6px 16px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--ground);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.1);
 }
 
+.send {
+  display: flex;
+  justify-content: center;
+}
+
+/* The whole row takes the hold: the envelope and the words. */
 .send-trigger {
   position: relative;
-  width: 160px;
-  height: 162px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 0 10px;
+  text-align: left;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
   touch-action: none;
 }
 
+.send-box {
+  position: relative;
+  flex: none;
+  width: 100px;
+  height: 72px;
+}
+
 .send-envelope {
   position: absolute;
   left: 50%;
-  bottom: 0;
+  bottom: 4px;
   width: 236px;
   height: 156px;
   margin-left: -118px;
-  transform: scale(0.62);
+  transform: scale(0.4);
   transform-origin: 50% 100%;
   pointer-events: none;
+}
+
+.send-words {
+  display: grid;
+  gap: 2px;
+  color: var(--on-night);
+}
+
+.send-words > b {
+  font-family: var(--font-hand);
+  font-size: var(--t-body);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.send-words .hold-label {
+  font-size: var(--t-ui);
+  color: var(--on-night-soft);
 }
 
 /* The letter waits half out of the open envelope. */
@@ -1551,14 +1541,8 @@ button.dot:disabled {
 .hold-label {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   max-width: none;
-}
-
-/* The seal is set: the words are not needed any more and drop out of the screen. */
-.hold-label[data-done="true"] {
-  transform: translateY(60vh);
-  transition: transform 0.4s cubic-bezier(0.5, 0, 0.8, 0.3);
 }
 
 .hold-hint {
@@ -1874,6 +1858,31 @@ button.dot:disabled {
 }
 
 /* ---------- Admin: the ledger of the royal postman ---------- */
+
+/* A small title for a group of rows on the ledger. */
+.ledger-head {
+  height: var(--rule);
+  margin-top: var(--rule);
+  font-family: var(--font-text);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  line-height: var(--rule);
+  color: var(--pencil);
+}
+
+/* The part of a budget that a person spends. It has one ruled line for itself. */
+.ledger-share {
+  grid-column: 1 / -1;
+  display: block;
+}
+
+.ledger-share i {
+  background: var(--ink);
+}
+
+.ledger-share[data-over="true"] i {
+  background: var(--lacre);
+}
 
 .ledger-row {
   display: grid;
